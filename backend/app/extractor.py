@@ -71,7 +71,8 @@ class HandLandmarkExtractor:
     menggunakan Google MediaPipe Hands (Kebutuhan F-02 & F-03).
     """
 
-    def __init__(self, max_hands: int = 1, min_confidence: float = 0.5):
+    def __init__(self, max_hands: int = 1, min_confidence: float = 0.65):
+        self.min_confidence = min_confidence
         model_path = ensure_mediapipe_model()
         base_options = python.BaseOptions(model_asset_path=model_path)
         options = vision.HandLandmarkerOptions(
@@ -83,6 +84,39 @@ class HandLandmarkExtractor:
             running_mode=vision.RunningMode.IMAGE,
         )
         self.detector = vision.HandLandmarker.create_from_options(options)
+
+    @staticmethod
+    def _is_valid_hand_geometry(raw_points: np.ndarray) -> bool:
+        """
+        Memvalidasi proporsi geometris 21 landmark agar artefak background
+        (misalnya motif baju, bayangan, atau noise kecil) tidak dianggap sebagai tangan.
+        """
+        pts = raw_points[:, :2]
+        min_x, max_x = float(np.min(pts[:, 0])), float(np.max(pts[:, 0]))
+        min_y, max_y = float(np.min(pts[:, 1])), float(np.max(pts[:, 1]))
+        box_w = max_x - min_x
+        box_h = max_y - min_y
+
+        # Tolak deteksi terlalu kecil (noise) atau terlalu besar menutupi hampir seluruh layar
+        if max(box_w, box_h) < 0.08 or min(box_w, box_h) < 0.04:
+            return False
+        if box_w > 0.90 or box_h > 0.90:
+            return False
+        if (box_w * box_h) < 0.0025:
+            return False
+
+        # Tolak jika panjang telapak tangan (pergelangan 0 ke pangkal jari tengah 9) tidak wajar
+        palm_size = float(np.linalg.norm(pts[9] - pts[0]))
+        if palm_size < 0.045:
+            return False
+
+        # Pastikan pusat tangan berada dalam area bingkai kamera yang masuk akal
+        center_x = float(np.mean(pts[:, 0]))
+        center_y = float(np.mean(pts[:, 1]))
+        if not (-0.05 <= center_x <= 1.05 and -0.05 <= center_y <= 1.05):
+            return False
+
+        return True
 
     @staticmethod
     def decode_base64_image(image_base64: str) -> Optional[np.ndarray]:
@@ -114,6 +148,12 @@ class HandLandmarkExtractor:
         if not result.hand_landmarks or len(result.hand_landmarks) == 0:
             return False, [], np.zeros(FEATURE_SIZE, dtype=np.float32)
 
+        # Filter berdasarkan skor keyakinan deteksi tangan (handedness score)
+        if result.handedness and len(result.handedness) > 0 and len(result.handedness[0]) > 0:
+            hand_score = float(result.handedness[0][0].score)
+            if hand_score < self.min_confidence:
+                return False, [], np.zeros(FEATURE_SIZE, dtype=np.float32)
+
         # Ambil tangan pertama yang terdeteksi
         hand_lms = result.hand_landmarks[0]
         raw_points = []
@@ -125,5 +165,9 @@ class HandLandmarkExtractor:
                 Landmark3D(x=float(lm.x), y=float(lm.y), z=float(lm.z))
             )
 
-        normalized_63 = normalize_landmarks_wrist(np.array(raw_points, dtype=np.float32))
+        raw_arr = np.array(raw_points, dtype=np.float32)
+        if not self._is_valid_hand_geometry(raw_arr):
+            return False, [], np.zeros(FEATURE_SIZE, dtype=np.float32)
+
+        normalized_63 = normalize_landmarks_wrist(raw_arr)
         return True, landmark_objects, normalized_63

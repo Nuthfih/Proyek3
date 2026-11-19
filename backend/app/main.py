@@ -39,8 +39,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Gunakan ambang deteksi tangan 0.35 agar tetap responsif saat tangan melambai atau cahaya ruangan redup
-extractor = HandLandmarkExtractor(max_hands=1, min_confidence=0.35)
+# Ambang deteksi tangan 0.65 agar tidak menangkap motif baju/bayangan sebagai tangan palsu
+extractor = HandLandmarkExtractor(max_hands=1, min_confidence=0.65)
 predictor = SignPredictorManager()
 
 
@@ -124,7 +124,7 @@ def predict_letter_endpoint(payload: LetterPredictRequest):
 
     label, confidence, _ = predictor.predict_letter(features_63, model_type=payload.model_type)
     total_ms = (time.perf_counter() - t_start) * 1000.0
-    passed = confidence >= payload.threshold
+    passed = (label is not None) and (confidence >= payload.threshold)
 
     return PredictResponse(
         hand_detected=True,
@@ -135,7 +135,7 @@ def predict_letter_endpoint(payload: LetterPredictRequest):
         inference_time_ms=round(total_ms, 2),
         landmarks=landmarks_out,
         normalized_features=features_63.tolist(),
-        message="Prediksi berhasil" if passed else "Di bawah ambang kepercayaan",
+        message="Prediksi berhasil" if passed else "Gestur tidak jelas atau di bawah ambang kepercayaan",
     )
 
 
@@ -159,12 +159,27 @@ def predict_word_endpoint(payload: WordPredictRequest):
             LandmarkPoint(x=lm.x, y=lm.y, z=lm.z) for lm in landmarks_raw
         ]
 
+        # Jika citra kamera dikirim namun tangan tidak terdeteksi pada frame saat ini,
+        # jangan gunakan sequence lama untuk menebak kata (mencegah deteksi hantu).
+        if not hand_detected:
+            total_ms = (time.perf_counter() - t_start) * 1000.0
+            return PredictResponse(
+                hand_detected=False,
+                label=None,
+                confidence=0.0,
+                passed_threshold=False,
+                model_used="lstm",
+                inference_time_ms=round(total_ms, 2),
+                landmarks=[],
+                normalized_features=[],
+                message="Tangan tidak terdeteksi pada bingkai.",
+            )
+
     # Gabungkan riwayat sequence_features dengan bingkai terbaru jika tangan terdeteksi
     seq_list = list(payload.sequence_features) if payload.sequence_features else []
     if hand_detected:
         seq_list.append(features_63.tolist())
 
-    # Jika tidak ada tangan pada bingkai ini dan tidak mengirim sequence khusus
     if not hand_detected and not payload.sequence_features:
         total_ms = (time.perf_counter() - t_start) * 1000.0
         return PredictResponse(
@@ -179,15 +194,16 @@ def predict_word_endpoint(payload: WordPredictRequest):
             message="Tangan tidak terdeteksi pada bingkai.",
         )
 
-    # Jika urutan sudah memiliki minimal 6 bingkai (~0.6 detik gerakan), jalankan prediksi kata
-    if len(seq_list) >= 6:
+    # Memerlukan minimal 10 bingkai (~1 detik gestur yang disengaja) atau sequence pengujian langsung
+    min_seq_len = 10 if payload.image_base64 else 1
+    if len(seq_list) >= min_seq_len:
         seq_arr = np.array(seq_list[-SEQUENCE_LENGTH:], dtype=np.float32)
         if seq_arr.ndim == 2 and seq_arr.shape[1] == FEATURE_SIZE:
             label, confidence, _ = predictor.predict_word(seq_arr)
             total_ms = (time.perf_counter() - t_start) * 1000.0
-            passed = confidence >= payload.threshold
+            passed = (label is not None) and (confidence >= payload.threshold)
             return PredictResponse(
-                hand_detected=hand_detected or True,
+                hand_detected=True,
                 label=label if passed else None,
                 confidence=round(confidence, 4),
                 passed_threshold=passed,
@@ -195,7 +211,7 @@ def predict_word_endpoint(payload: WordPredictRequest):
                 inference_time_ms=round(total_ms, 2),
                 landmarks=landmarks_out,
                 normalized_features=features_63.tolist() if hand_detected else [],
-                message="Prediksi kata dasar berhasil" if passed else "Di bawah ambang kepercayaan",
+                message="Prediksi kata dasar berhasil" if passed else "Gestur tidak jelas atau di bawah ambang kepercayaan",
             )
 
     total_ms = (time.perf_counter() - t_start) * 1000.0
@@ -208,5 +224,5 @@ def predict_word_endpoint(payload: WordPredictRequest):
         inference_time_ms=round(total_ms, 2),
         landmarks=landmarks_out,
         normalized_features=features_63.tolist() if hand_detected else [],
-        message=f"Mengumpulkan urutan bingkai ({len(seq_list)}/6)...",
+        message=f"Mengumpulkan urutan bingkai ({len(seq_list)}/{min_seq_len})...",
     )

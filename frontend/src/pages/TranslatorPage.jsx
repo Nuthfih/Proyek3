@@ -81,6 +81,11 @@ export default function TranslatorPage({ onViewAllHistory }) {
   const [confidence, setConfidence] = useState(0);
   const [latencyMs, setLatencyMs] = useState(0);
   const [fps, setFps] = useState(0);
+  const [statusMessage, setStatusMessage] = useState('');
+
+  // Pengaturan Filter Anti-Spam (Kebutuhan F-07)
+  const [confidenceThreshold, setConfidenceThreshold] = useState(0.75);
+  const [cooldownMs, setCooldownMs] = useState(2000);
 
   // Penyangga huruf/kata (Kebutuhan F-07)
   const [translatedText, setTranslatedText] = useState('');
@@ -89,9 +94,14 @@ export default function TranslatorPage({ onViewAllHistory }) {
 
   const wordBufferRef = useRef([]);
   const stabilityBufferRef = useRef([]);
-  const lastAppendedRef = useRef({ label: '', time: 0 });
+  const noHandFramesRef = useRef(0);
+  const lastAppendedRef = useRef({ label: '', time: 0, handReset: true });
   const showLandmarksRef = useRef(showLandmarks);
   showLandmarksRef.current = showLandmarks;
+  const thresholdRef = useRef(confidenceThreshold);
+  thresholdRef.current = confidenceThreshold;
+  const cooldownRef = useRef(cooldownMs);
+  cooldownRef.current = cooldownMs;
 
   useEffect(() => {
     navigator.mediaDevices
@@ -250,11 +260,88 @@ export default function TranslatorPage({ onViewAllHistory }) {
 
         const imageBase64 = capCanvas.toDataURL('image/jpeg', 0.80);
 
+        const activeThreshold = thresholdRef.current;
+
+        const handleNoHandDetected = () => {
+          noHandFramesRef.current += 1;
+          if (noHandFramesRef.current >= 2) {
+            wordBufferRef.current = [];
+            stabilityBufferRef.current = [];
+            lastAppendedRef.current.handReset = true;
+            setDetectedLabel('-');
+            setConfidence(0);
+            setStatusMessage('');
+          }
+        };
+
+        const handleStablePrediction = (res, isWordMode) => {
+          noHandFramesRef.current = 0;
+
+          if (!res.label) {
+            stabilityBufferRef.current.push(null);
+            if (stabilityBufferRef.current.length > 4) {
+              stabilityBufferRef.current.shift();
+            }
+            setConfidence(Math.round((res.confidence || 0) * 100));
+            setStatusMessage(res.message || '');
+            return;
+          }
+
+          setStatusMessage('');
+          stabilityBufferRef.current.push(res.label);
+          if (stabilityBufferRef.current.length > 4) {
+            stabilityBufferRef.current.shift();
+          }
+
+          // Tampilkan ke kartu hasil hanya jika minimal 2 frame berurutan sepakat (anti-kedip)
+          const lastTwoMatch =
+            stabilityBufferRef.current.length >= 2 &&
+            stabilityBufferRef.current.slice(-2).every((v) => v === res.label);
+          if (lastTwoMatch) {
+            setDetectedLabel(res.label);
+            setConfidence(Math.round((res.confidence || 0) * 100));
+          }
+
+          // Masukkan ke teks terjemahan hanya jika stabil selama 3 frame berurutan
+          const lastThreeMatch =
+            stabilityBufferRef.current.length >= 3 &&
+            stabilityBufferRef.current.slice(-3).every((v) => v === res.label);
+
+          if (!lastThreeMatch) return;
+
+          const nowMs = Date.now();
+          const elapsed = nowMs - lastAppendedRef.current.time;
+          const isSameLabel = lastAppendedRef.current.label === res.label;
+          const minGlobalGap = isWordMode
+            ? cooldownRef.current
+            : Math.min(cooldownRef.current, 1400);
+
+          if (elapsed < minGlobalGap) return;
+
+          // Untuk kata dasar yang sama persis, wajib turunkan tangan / jeda lebih lama agar tidak spam "HALO HALO"
+          if (isSameLabel && !lastAppendedRef.current.handReset) {
+            const repeatWait = isWordMode
+              ? Math.max(4000, cooldownRef.current * 2)
+              : Math.max(2200, cooldownRef.current * 1.2);
+            if (elapsed < repeatWait) return;
+          }
+
+          setTranslatedText((prev) => {
+            if (!isWordMode) return prev + res.label;
+            return prev ? `${prev} ${res.label}` : res.label;
+          });
+          lastAppendedRef.current = {
+            label: res.label,
+            time: nowMs,
+            handReset: false,
+          };
+        };
+
         if (mode === 'letter') {
           const res = await predictLetter({
             imageBase64,
             modelType,
-            threshold: 0.70,
+            threshold: activeThreshold,
           });
           if (!isRunning) return;
 
@@ -263,37 +350,17 @@ export default function TranslatorPage({ onViewAllHistory }) {
           setFps(Math.min(30, Math.round(currentFps)));
           drawLandmarksOnCanvas(res.landmarks);
 
-          if (res.hand_detected && res.label) {
-            setDetectedLabel(res.label);
-            setConfidence(Math.round((res.confidence || 0) * 100));
-
-            // Penyangga huruf (stabil selama 2 siklus berturut-turut)
-            stabilityBufferRef.current.push(res.label);
-            if (stabilityBufferRef.current.length > 3) {
-              stabilityBufferRef.current.shift();
-            }
-            const allSame =
-              stabilityBufferRef.current.length >= 2 &&
-              stabilityBufferRef.current.every((val) => val === res.label);
-
-            const nowMs = Date.now();
-            if (
-              allSame &&
-              (lastAppendedRef.current.label !== res.label ||
-                nowMs - lastAppendedRef.current.time > 1600)
-            ) {
-              setTranslatedText((prev) => prev + res.label);
-              lastAppendedRef.current = { label: res.label, time: nowMs };
-            }
-          } else if (!res.hand_detected) {
-            stabilityBufferRef.current = [];
+          if (res.hand_detected) {
+            handleStablePrediction(res, false);
+          } else {
+            handleNoHandDetected();
           }
         } else {
           // Mode Kata Dasar: kirim citra terbaru + riwayat sequence sekaligus dalam 1 request
           const wordRes = await predictWord({
             imageBase64,
             sequenceFeatures: wordBufferRef.current.slice(-29),
-            threshold: 0.70,
+            threshold: activeThreshold,
           });
           if (!isRunning) return;
 
@@ -307,26 +374,9 @@ export default function TranslatorPage({ onViewAllHistory }) {
             if (wordBufferRef.current.length > 30) {
               wordBufferRef.current.shift();
             }
-
-            if (wordRes.label) {
-              setDetectedLabel(wordRes.label);
-              setConfidence(Math.round((wordRes.confidence || 0) * 100));
-              const nowMs = Date.now();
-              if (
-                lastAppendedRef.current.label !== wordRes.label ||
-                nowMs - lastAppendedRef.current.time > 2200
-              ) {
-                setTranslatedText((prev) =>
-                  prev ? `${prev} ${wordRes.label}` : wordRes.label
-                );
-                lastAppendedRef.current = { label: wordRes.label, time: nowMs };
-              }
-            }
-          } else if (!wordRes.hand_detected) {
-            // Kosongkan buffer urutan jika tangan diturunkan dari kamera
-            if (wordBufferRef.current.length > 0) {
-              wordBufferRef.current = wordBufferRef.current.slice(-4);
-            }
+            handleStablePrediction(wordRes, true);
+          } else {
+            handleNoHandDetected();
           }
         }
       } catch {
@@ -374,6 +424,17 @@ export default function TranslatorPage({ onViewAllHistory }) {
     stabilityBufferRef.current = [];
   };
 
+  const switchMode = (newMode) => {
+    setMode(newMode);
+    wordBufferRef.current = [];
+    stabilityBufferRef.current = [];
+    noHandFramesRef.current = 0;
+    lastAppendedRef.current = { label: '', time: 0, handReset: true };
+    setDetectedLabel('-');
+    setConfidence(0);
+    setStatusMessage('');
+  };
+
   const handleCopy = async () => {
     if (!translatedText) return;
     await navigator.clipboard.writeText(translatedText);
@@ -393,10 +454,7 @@ export default function TranslatorPage({ onViewAllHistory }) {
             <div className="inline-flex rounded-lg bg-slate-100 p-1">
               <button
                 type="button"
-                onClick={() => {
-                  setMode('letter');
-                  wordBufferRef.current = [];
-                }}
+                onClick={() => switchMode('letter')}
                 className={`rounded-md px-3 py-1.5 text-xs font-bold transition ${
                   mode === 'letter'
                     ? 'bg-teal-700 text-white shadow-sm'
@@ -407,10 +465,7 @@ export default function TranslatorPage({ onViewAllHistory }) {
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  setMode('word');
-                  wordBufferRef.current = [];
-                }}
+                onClick={() => switchMode('word')}
                 className={`rounded-md px-3 py-1.5 text-xs font-bold transition ${
                   mode === 'word'
                     ? 'bg-teal-700 text-white shadow-sm'
@@ -560,6 +615,43 @@ export default function TranslatorPage({ onViewAllHistory }) {
             </label>
           </div>
 
+          {/* Pengaturan Filter Anti-Spam & Ambang Kepercayaan */}
+          <div className="grid gap-3 rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm sm:grid-cols-2">
+            <div>
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-semibold text-slate-700">Ambang Kepercayaan</span>
+                <span className="font-bold text-teal-700">
+                  {Math.round(confidenceThreshold * 100)}%
+                </span>
+              </div>
+              <input
+                type="range"
+                min="0.60"
+                max="0.95"
+                step="0.05"
+                value={confidenceThreshold}
+                onChange={(e) => setConfidenceThreshold(parseFloat(e.target.value))}
+                className="mt-1.5 h-1.5 w-full cursor-pointer accent-teal-700"
+              />
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-semibold text-slate-700">Jeda Anti-Spam</span>
+                <span className="font-bold text-teal-700">{(cooldownMs / 1000).toFixed(1)} dtk</span>
+              </div>
+              <input
+                type="range"
+                min="1000"
+                max="4000"
+                step="500"
+                value={cooldownMs}
+                onChange={(e) => setCooldownMs(parseInt(e.target.value, 10))}
+                className="mt-1.5 h-1.5 w-full cursor-pointer accent-teal-700"
+              />
+            </div>
+          </div>
+
           <div className="flex items-center justify-center gap-1.5 text-xs text-slate-500">
             <Lock className="h-3.5 w-3.5 text-teal-700" />
             <span>Video diproses langsung dan tidak disimpan</span>
@@ -592,9 +684,10 @@ export default function TranslatorPage({ onViewAllHistory }) {
                 </div>
                 <div className="mt-0.5 text-xs text-slate-600">
                   {detectedLabel === '-'
-                    ? mode === 'letter'
-                      ? 'Peragakan salah satu huruf Abjad SIBI (A–Z) di depan kamera'
-                      : 'Peragakan gerakan Kata Dasar SIBI di depan kamera'
+                    ? statusMessage ||
+                      (mode === 'letter'
+                        ? 'Peragakan salah satu huruf Abjad SIBI (A–Z) di depan kamera'
+                        : 'Peragakan gerakan Kata Dasar SIBI di depan kamera')
                     : (mode === 'letter'
                         ? SIBI_LETTER_GUIDE.find((g) => g.label === detectedLabel)?.desc
                         : SIBI_WORD_GUIDE.find((g) => g.label === detectedLabel)?.desc) ||
@@ -760,7 +853,7 @@ export default function TranslatorPage({ onViewAllHistory }) {
           <div className="inline-flex rounded-lg bg-slate-100 p-1">
             <button
               type="button"
-              onClick={() => setMode('letter')}
+              onClick={() => switchMode('letter')}
               className={`rounded-md px-3 py-1 text-xs font-semibold transition ${
                 mode === 'letter'
                   ? 'bg-teal-700 text-white'
@@ -771,7 +864,7 @@ export default function TranslatorPage({ onViewAllHistory }) {
             </button>
             <button
               type="button"
-              onClick={() => setMode('word')}
+              onClick={() => switchMode('word')}
               className={`rounded-md px-3 py-1 text-xs font-semibold transition ${
                 mode === 'word'
                   ? 'bg-teal-700 text-white'

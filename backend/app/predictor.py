@@ -1,7 +1,7 @@
 import os
 import json
 import time
-from typing import Tuple, List
+from typing import Tuple, List, Optional
 import numpy as np
 import joblib
 import torch
@@ -160,7 +160,7 @@ class SignPredictorManager:
 
     def predict_letter(
         self, features_63: np.ndarray, model_type: str = "random_forest"
-    ) -> Tuple[str, float, float]:
+    ) -> Tuple[Optional[str], float, float]:
         """
         Klasifikasi gestur statis (abjad SIBI) dari vektor 63 fitur.
         Mengembalikan: (label, confidence, inference_time_ms)
@@ -189,7 +189,7 @@ class SignPredictorManager:
         elapsed_ms = (time.perf_counter() - t0) * 1000.0
         return label, confidence, elapsed_ms
 
-    def predict_word(self, sequence_30x63: np.ndarray) -> Tuple[str, float, float]:
+    def predict_word(self, sequence_30x63: np.ndarray) -> Tuple[Optional[str], float, float]:
         """
         Klasifikasi gestur dinamis (kata dasar SIBI) dari urutan (30, 63) fitur.
         Mengembalikan: (label, confidence, inference_time_ms)
@@ -221,17 +221,17 @@ class SignPredictorManager:
         return label, confidence, elapsed_ms
 
     @staticmethod
-    def _heuristic_letter(features_63: np.ndarray) -> Tuple[str, float]:
+    def _heuristic_letter(features_63: np.ndarray) -> Tuple[Optional[str], float]:
         """Klasifikasi geometris 21 landmark tangan untuk Abjad SIBI sebelum model kustom dilatih."""
         pts = features_63.reshape(21, 3)
 
         # Status jari lurus ke atas (ujung jari lebih tinggi / nilai y lebih kecil dari sendi PIP)
-        index_up = pts[8, 1] < pts[6, 1] - 0.04
-        middle_up = pts[12, 1] < pts[10, 1] - 0.04
-        ring_up = pts[16, 1] < pts[14, 1] - 0.04
-        pinky_up = pts[20, 1] < pts[18, 1] - 0.04
-        thumb_out = abs(pts[4, 0] - pts[2, 0]) > 0.20
-        thumb_up = pts[4, 1] < pts[2, 1] - 0.12
+        index_up = pts[8, 1] < pts[6, 1] - 0.05
+        middle_up = pts[12, 1] < pts[10, 1] - 0.05
+        ring_up = pts[16, 1] < pts[14, 1] - 0.05
+        pinky_up = pts[20, 1] < pts[18, 1] - 0.05
+        thumb_out = abs(pts[4, 0] - pts[2, 0]) > 0.22
+        thumb_up = pts[4, 1] < pts[2, 1] - 0.14
 
         # Jarak ujung ibu jari (4) ke ujung telunjuk (8) dan jari tengah (12)
         dist_thumb_index = float(np.linalg.norm(pts[4, :2] - pts[8, :2]))
@@ -240,11 +240,11 @@ class SignPredictorManager:
         up_count = sum([index_up, middle_up, ring_up, pinky_up])
 
         # F: Ujung telunjuk & ibu jari menyentuh, 3 jari lainnya (tengah, manis, kelingking) lurus
-        if not index_up and middle_up and ring_up and pinky_up and dist_thumb_index < 0.25:
+        if not index_up and middle_up and ring_up and pinky_up and dist_thumb_index < 0.24:
             return "F", 0.93
 
-        # B: Keempat jari lurus ke atas
-        if up_count == 4:
+        # B: Keempat jari lurus ke atas dan ibu jari ditekuk di depan telapak
+        if up_count == 4 and not thumb_out:
             return "B", 0.95
 
         # W: Tiga jari (telunjuk, tengah, manis) lurus ke atas, kelingking ditekuk
@@ -255,13 +255,13 @@ class SignPredictorManager:
         if index_up and middle_up and not ring_up and not pinky_up:
             dist_uv = abs(pts[8, 0] - pts[12, 0])
             # R: Jari telunjuk dan tengah menyilang
-            if pts[8, 0] > pts[12, 0] + 0.02:
+            if pts[8, 0] > pts[12, 0] + 0.03:
                 return "R", 0.90
             # K: Ibu jari naik di antara telunjuk & tengah
             if thumb_up and dist_uv > 0.12:
                 return "K", 0.91
             # V vs U: Terbuka lebar vs rapat
-            if dist_uv > 0.14:
+            if dist_uv > 0.15:
                 return "V", 0.94
             return "U", 0.92
 
@@ -277,52 +277,83 @@ class SignPredictorManager:
                 return "Y", 0.93
             return "I", 0.92
 
-        # O vs C vs A vs S vs E (Saat keempat jari tidak lurus penuh ke atas)
+        # O vs C vs A vs S vs E (Saat keempat jari ditekuk/tidak lurus)
         if up_count == 0:
-            if dist_thumb_index < 0.22 and dist_thumb_middle < 0.25:
+            if dist_thumb_index < 0.20 and dist_thumb_middle < 0.24:
                 return "O", 0.91
-            if 0.22 <= dist_thumb_index <= 0.45 and pts[8, 1] < pts[5, 1]:
+            if 0.20 <= dist_thumb_index <= 0.42 and pts[8, 1] < pts[5, 1]:
                 return "C", 0.89
-            if thumb_out or thumb_up:
-                return "A", 0.93
-            if pts[8, 1] > pts[5, 1] + 0.12:
-                return "S", 0.90
-            return "E", 0.88
+            # Pastikan jari benar-benar mengepal sebelum mengembalikan A/S/E
+            folded_tight = pts[8, 1] > pts[6, 1] and pts[12, 1] > pts[10, 1]
+            if folded_tight:
+                if thumb_up or thumb_out:
+                    return "A", 0.93
+                if pts[8, 1] > pts[5, 1] + 0.12:
+                    return "S", 0.90
+                return "E", 0.88
 
-        return "A", 0.86
+        # Gestur tidak jelas / transisi -> jangan menebak dengan skor tinggi
+        return None, 0.30
 
     @staticmethod
-    def _heuristic_word(seq_30x63: np.ndarray) -> Tuple[str, float]:
-        """Klasifikasi geometris urutan 30 bingkai untuk Kata Dasar SIBI sebelum LSTM dilatih."""
+    def _heuristic_word(seq_30x63: np.ndarray) -> Tuple[Optional[str], float]:
+        """Klasifikasi geometris urutan bingkai untuk Kata Dasar SIBI sebelum LSTM dilatih."""
+        # Cek stabilitas beberapa bingkai terakhir agar tangan yang sedang transisi cepat tidak memicu spam
+        recent_slice = seq_30x63[-5:]
+        recent_jitter = float(np.mean(np.std(recent_slice, axis=0)))
+        if recent_jitter > 0.22:
+            return None, 0.30
+
         first = seq_30x63[0].reshape(21, 3)
         mid = seq_30x63[len(seq_30x63) // 2].reshape(21, 3)
         last = seq_30x63[-1].reshape(21, 3)
 
         pts = last
-        index_up = pts[8, 1] < pts[6, 1] - 0.04
-        middle_up = pts[12, 1] < pts[10, 1] - 0.04
-        ring_up = pts[16, 1] < pts[14, 1] - 0.04
-        pinky_up = pts[20, 1] < pts[18, 1] - 0.04
-        thumb_out = abs(pts[4, 0] - pts[2, 0]) > 0.20
+        index_up = pts[8, 1] < pts[6, 1] - 0.05
+        middle_up = pts[12, 1] < pts[10, 1] - 0.05
+        ring_up = pts[16, 1] < pts[14, 1] - 0.05
+        pinky_up = pts[20, 1] < pts[18, 1] - 0.05
+        thumb_out = abs(pts[4, 0] - pts[2, 0]) > 0.22
+        thumb_up = pts[4, 1] < pts[2, 1] - 0.14
         up_count = sum([index_up, middle_up, ring_up, pinky_up])
 
         dist_thumb_index = float(np.linalg.norm(pts[4, :2] - pts[8, :2]))
+        dist_thumb_middle = float(np.linalg.norm(pts[4, :2] - pts[12, :2]))
         horiz_wave = abs(float(last[8, 0] - first[8, 0])) + abs(float(mid[8, 0] - first[8, 0]))
         vert_move = float(first[8, 1] - last[8, 1])
 
-        if up_count >= 3 and horiz_wave > 0.25:
+        # HALO: Telapak tangan terbuka (4-5 jari) dengan gerakan melambai horizontal
+        if up_count >= 4 and horiz_wave > 0.18:
             return "HALO", 0.94
-        if up_count == 0 and dist_thumb_index < 0.25:
+
+        # SELAMAT PAGI: Telapak tangan terbuka bergerak naik ke atas
+        if up_count >= 4 and vert_move > 0.12:
+            return "SELAMAT PAGI", 0.90
+
+        # TERIMA KASIH: Telapak tangan terbuka datar/rapat (bukan melambai lebar, tidak sedang turun cepat)
+        if up_count == 4 and not thumb_out and horiz_wave <= 0.18:
+            return "TERIMA KASIH", 0.91
+
+        # MAKAN: Ujung jari menguncup rapat (O-shape)
+        if up_count == 0 and dist_thumb_index < 0.20 and dist_thumb_middle < 0.24:
             return "MAKAN", 0.92
-        if up_count == 0 and 0.25 <= dist_thumb_index <= 0.48:
+
+        # MINUM: Tangan membentuk C (memegang gelas)
+        if up_count == 0 and 0.22 <= dist_thumb_index <= 0.44 and pts[8, 1] < pts[5, 1]:
             return "MINUM", 0.90
+
+        # SAMA-SAMA: Ibu jari & kelingking terbuka (Y-shape)
         if not index_up and not middle_up and not ring_up and pinky_up and thumb_out:
             return "SAMA-SAMA", 0.92
-        if up_count == 0 and thumb_out:
+
+        # TOLONG: Kepalan tangan dengan ibu jari tegak ke atas
+        if up_count == 0 and thumb_up and pts[8, 1] > pts[6, 1]:
             return "TOLONG", 0.91
-        if index_up and not middle_up and not ring_up and not pinky_up:
+
+        # SAYA: Hanya jari telunjuk menunjuk
+        if index_up and not middle_up and not ring_up and not pinky_up and not thumb_out:
             return "SAYA", 0.92
-        if up_count >= 3 and vert_move > 0.15:
-            return "SELAMAT PAGI", 0.90
-        return "TERIMA KASIH", 0.91
+
+        # Gestur transisi atau posisi tangan istirahat -> tidak terklasifikasi
+        return None, 0.30
 
