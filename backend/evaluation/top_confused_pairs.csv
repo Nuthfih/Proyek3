@@ -1,0 +1,21 @@
+Model,Actual_Letter,Predicted_Letter,Error_Count
+Random Forest,V,U,3
+Random Forest,U,V,3
+Random Forest,R,U,3
+Random Forest,N,M,3
+Random Forest,K,R,3
+Random Forest,H,D,3
+Random Forest,C,X,3
+Random Forest,Y,I,2
+Random Forest,X,T,2
+Random Forest,W,V,2
+FFNN,X,T,2
+FFNN,W,V,2
+FFNN,U,R,2
+FFNN,T,R,2
+FFNN,G,X,2
+FFNN,Y,C,1
+FFNN,X,H,1
+FFNN,V,W,1
+FFNN,V,T,1
+FFNN,V,L,1

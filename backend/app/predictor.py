@@ -158,6 +158,14 @@ class SignPredictorManager:
                 print(f"[WARN] Gagal memuat bobot LSTM: {e}")
         self.lstm_model.eval()
 
+    def is_trained_model_active(self, mode: str, model_type: str = "ffnn") -> bool:
+        """Mengembalikan True jika model ML terlatih (.pkl/.pt) aktif untuk mode terpilih."""
+        if mode == "word":
+            return os.path.exists(LSTM_WORD_MODEL_PATH)
+        if model_type == "random_forest":
+            return self.rf_model is not None
+        return os.path.exists(FFNN_LETTER_MODEL_PATH)
+
     def predict_letter(
         self, features_63: np.ndarray, model_type: str = "random_forest"
     ) -> Tuple[Optional[str], float, float]:

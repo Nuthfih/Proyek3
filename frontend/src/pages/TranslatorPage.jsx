@@ -9,8 +9,9 @@ import {
   Lock,
   Info,
   BookmarkPlus,
+  Zap,
 } from 'lucide-react';
-import { predictLetter, predictWord } from '../services/api';
+import { getPredictWebSocketUrl, predictLetter, predictWord } from '../services/api';
 import { addTranslationHistory, getTranslationHistory } from '../services/storage';
 
 const HAND_CONNECTIONS = [
@@ -68,7 +69,7 @@ export default function TranslatorPage({ onViewAllHistory }) {
   const captureCanvasRef = useRef(null);
 
   const [mode, setMode] = useState('letter'); // 'letter' | 'word'
-  const [modelType, setModelType] = useState('random_forest'); // 'random_forest' | 'ffnn'
+  const [modelType, setModelType] = useState('ffnn'); // 'ffnn' (terbaik: 93.2%) | 'random_forest'
   const [devices, setDevices] = useState([]);
   const [selectedDeviceId, setSelectedDeviceId] = useState('');
   const [cameraActive, setCameraActive] = useState(false);
@@ -82,6 +83,19 @@ export default function TranslatorPage({ onViewAllHistory }) {
   const [latencyMs, setLatencyMs] = useState(0);
   const [fps, setFps] = useState(0);
   const [statusMessage, setStatusMessage] = useState('');
+  const [connectionMode, setConnectionMode] = useState('connecting'); // 'websocket' | 'http' | 'connecting'
+  const [isTrainedModel, setIsTrainedModel] = useState(null);
+
+  // Indikator Visual Hold-Progress & Buffer Urutan
+  const [holdState, setHoldState] = useState({
+    status: 'idle', // 'idle' | 'buffering' | 'holding' | 'committed' | 'cooldown'
+    candidate: '',
+    count: 0,
+    target: 5,
+    bufferCount: 0,
+    bufferTarget: 10,
+    cooldownRemainingMs: 0,
+  });
 
   // Pengaturan Filter Anti-Spam (Kebutuhan F-07)
   const [confidenceThreshold, setConfidenceThreshold] = useState(0.75);
@@ -92,10 +106,17 @@ export default function TranslatorPage({ onViewAllHistory }) {
   const [copied, setCopied] = useState(false);
   const [recentHistory, setRecentHistory] = useState(() => getTranslationHistory().slice(0, 3));
 
+  const wsRef = useRef(null);
+  const wsConnectedRef = useRef(false);
   const wordBufferRef = useRef([]);
   const stabilityBufferRef = useRef([]);
   const noHandFramesRef = useRef(0);
   const lastAppendedRef = useRef({ label: '', time: 0, handReset: true });
+  const lastCommitFlashRef = useRef({ label: '', time: 0 });
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+  const modelTypeRef = useRef(modelType);
+  modelTypeRef.current = modelType;
   const showLandmarksRef = useRef(showLandmarks);
   showLandmarksRef.current = showLandmarks;
   const thresholdRef = useRef(confidenceThreshold);
@@ -229,168 +250,365 @@ export default function TranslatorPage({ onViewAllHistory }) {
     });
   };
 
-  // Loop inferensi real-time (~10-12 FPS sesuai kriteria keberhasilan proposal)
+  // Loop inferensi real-time berbasis WebSocket (/ws/predict) dengan HTTP fallback otomatis
   useEffect(() => {
-    if (!cameraActive) return;
+    if (!cameraActive) {
+      setConnectionMode('connecting');
+      return;
+    }
 
     let isRunning = true;
     let inFlight = false;
+    let smoothedFps = 0;
     let lastFrameTime = performance.now();
+    let loopTimer = null;
+    let reconnectTimer = null;
 
-    const interval = setInterval(async () => {
-      if (!isRunning || inFlight || !videoRef.current) return;
-      const video = videoRef.current;
-      if (video.readyState < 2) return;
+    const resetHoldUI = (isWordMode) => {
+      setHoldState({
+        status: 'idle',
+        candidate: '',
+        count: 0,
+        target: wsConnectedRef.current ? (isWordMode ? 4 : 5) : 3,
+        bufferCount: 0,
+        bufferTarget: isWordMode ? 10 : 1,
+        cooldownRemainingMs: 0,
+      });
+    };
 
-      inFlight = true;
+    const handleNoHandDetected = (isWordMode) => {
+      noHandFramesRef.current += 1;
+      if (noHandFramesRef.current >= 2) {
+        wordBufferRef.current = [];
+        stabilityBufferRef.current = [];
+        lastAppendedRef.current.handReset = true;
+        setDetectedLabel('-');
+        setConfidence(0);
+        setStatusMessage('');
+        resetHoldUI(isWordMode);
+      }
+    };
+
+    const processPredictionResponse = (res, isWordMode) => {
       const tNow = performance.now();
-      const currentFps = 1000 / Math.max(tNow - lastFrameTime, 1);
+      const instFps = 1000 / Math.max(tNow - lastFrameTime, 1);
       lastFrameTime = tNow;
+      smoothedFps = smoothedFps === 0 ? instFps : smoothedFps * 0.7 + instFps * 0.3;
 
+      setHandDetected(Boolean(res.hand_detected));
+      setLatencyMs(res.inference_time_ms || 0);
+      setFps(Math.min(30, Math.round(smoothedFps)));
+      if (typeof res.is_trained_model === 'boolean') {
+        setIsTrainedModel(res.is_trained_model);
+      }
+      drawLandmarksOnCanvas(res.landmarks);
+
+      const holdTarget = wsConnectedRef.current ? (isWordMode ? 4 : 5) : 3;
+      const bufTarget = res.buffer_target || (isWordMode ? 10 : 1);
+      const bufCount =
+        typeof res.buffer_count === 'number'
+          ? res.buffer_count
+          : wordBufferRef.current.length;
+
+      if (!res.hand_detected) {
+        handleNoHandDetected(isWordMode);
+        return;
+      }
+
+      noHandFramesRef.current = 0;
+
+      // Tahap pengumpulan urutan gerakan pada Mode Kata Dasar
+      if (isWordMode && !res.label && bufCount < bufTarget) {
+        stabilityBufferRef.current = [];
+        setConfidence(0);
+        setStatusMessage(res.message || `Mengumpulkan gerakan (${bufCount}/${bufTarget})...`);
+        setHoldState({
+          status: 'buffering',
+          candidate: '',
+          count: 0,
+          target: holdTarget,
+          bufferCount: bufCount,
+          bufferTarget: bufTarget,
+          cooldownRemainingMs: 0,
+        });
+        return;
+      }
+
+      // Gestur belum jelas / di bawah ambang kepercayaan
+      if (!res.label) {
+        stabilityBufferRef.current = [];
+        setConfidence(Math.round((res.confidence || 0) * 100));
+        setStatusMessage(res.message || 'Gestur belum jelas');
+        setHoldState({
+          status: 'idle',
+          candidate: '',
+          count: 0,
+          target: holdTarget,
+          bufferCount: bufCount,
+          bufferTarget: bufTarget,
+          cooldownRemainingMs: 0,
+        });
+        return;
+      }
+
+      setStatusMessage('');
+      const nowMs = Date.now();
+
+      // Tampilkan flash konfirmasi "Masuk ke teks!" selama 750ms setelah dikunci
+      if (
+        lastCommitFlashRef.current.label &&
+        nowMs - lastCommitFlashRef.current.time < 750
+      ) {
+        setHoldState({
+          status: 'committed',
+          candidate: lastCommitFlashRef.current.label,
+          count: holdTarget,
+          target: holdTarget,
+          bufferCount: bufCount,
+          bufferTarget: bufTarget,
+          cooldownRemainingMs: 0,
+        });
+        return;
+      }
+
+      // Cek apakah masih dalam masa jeda anti-spam
+      const elapsed = nowMs - lastAppendedRef.current.time;
+      const isSameLabel = lastAppendedRef.current.label === res.label;
+      let requiredGap = isWordMode
+        ? cooldownRef.current
+        : Math.min(cooldownRef.current, 1400);
+
+      if (isSameLabel && !lastAppendedRef.current.handReset) {
+        requiredGap = isWordMode
+          ? Math.max(4000, cooldownRef.current * 2)
+          : Math.max(2200, cooldownRef.current * 1.2);
+      }
+
+      if (lastAppendedRef.current.time > 0 && elapsed < requiredGap) {
+        stabilityBufferRef.current = [];
+        setDetectedLabel(res.label);
+        setConfidence(Math.round((res.confidence || 0) * 100));
+        setHoldState({
+          status: 'cooldown',
+          candidate: res.label,
+          count: 0,
+          target: holdTarget,
+          bufferCount: bufCount,
+          bufferTarget: bufTarget,
+          cooldownRemainingMs: requiredGap - elapsed,
+        });
+        return;
+      }
+
+      // Akumulasi streak penahanan gestur (Hold-Progress)
+      if (stabilityBufferRef.current[0] === res.label) {
+        stabilityBufferRef.current.push(res.label);
+      } else {
+        stabilityBufferRef.current = [res.label];
+      }
+
+      const streak = stabilityBufferRef.current.length;
+      if (streak >= 2) {
+        setDetectedLabel(res.label);
+        setConfidence(Math.round((res.confidence || 0) * 100));
+      }
+
+      if (streak < holdTarget) {
+        setHoldState({
+          status: 'holding',
+          candidate: res.label,
+          count: streak,
+          target: holdTarget,
+          bufferCount: bufCount,
+          bufferTarget: bufTarget,
+          cooldownRemainingMs: 0,
+        });
+        return;
+      }
+
+      // Hold selesai (100%) -> Kunci & tambahkan ke Teks Terjemahan
+      setDetectedLabel(res.label);
+      setConfidence(Math.round((res.confidence || 0) * 100));
+      setTranslatedText((prev) => {
+        if (!isWordMode) return prev + res.label;
+        return prev ? `${prev} ${res.label}` : res.label;
+      });
+      lastAppendedRef.current = {
+        label: res.label,
+        time: nowMs,
+        handReset: false,
+      };
+      lastCommitFlashRef.current = { label: res.label, time: nowMs };
+      stabilityBufferRef.current = [];
+      setHoldState({
+        status: 'committed',
+        candidate: res.label,
+        count: holdTarget,
+        target: holdTarget,
+        bufferCount: bufCount,
+        bufferTarget: bufTarget,
+        cooldownRemainingMs: 0,
+      });
+    };
+
+    const captureFrameBase64 = () => {
+      const video = videoRef.current;
+      const capCanvas = captureCanvasRef.current;
+      if (!video || !capCanvas || video.readyState < 2) return null;
+      capCanvas.width = 480;
+      capCanvas.height = 360;
+      const capCtx = capCanvas.getContext('2d');
+      capCtx.save();
+      capCtx.scale(-1, 1);
+      capCtx.drawImage(video, -480, 0, 480, 360);
+      capCtx.restore();
+      return capCanvas.toDataURL('image/jpeg', 0.78);
+    };
+
+    const scheduleNext = (delayMs) => {
+      if (!isRunning) return;
+      clearTimeout(loopTimer);
+      loopTimer = setTimeout(sendFrame, delayMs);
+    };
+
+    const sendFrame = async () => {
+      if (!isRunning || inFlight) return;
+      const imageBase64 = captureFrameBase64();
+      if (!imageBase64) {
+        scheduleNext(80);
+        return;
+      }
+
+      const currentMode = modeRef.current;
+      const currentModelType = modelTypeRef.current;
+      const activeThreshold = thresholdRef.current;
+
+      // Jalur utama: WebSocket berlatensi rendah
+      if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+        inFlight = true;
+        try {
+          wsRef.current.send(
+            JSON.stringify({
+              image_base64: imageBase64,
+              mode: currentMode,
+              model_type: currentModelType,
+              threshold: activeThreshold,
+            })
+          );
+        } catch {
+          inFlight = false;
+          scheduleNext(100);
+        }
+        return;
+      }
+
+      // Jalur cadangan: HTTP REST API bila WebSocket belum tersambung
+      inFlight = true;
       try {
-        const capCanvas = captureCanvasRef.current;
-        capCanvas.width = 480;
-        capCanvas.height = 360;
-        const capCtx = capCanvas.getContext('2d');
-        // Flip horizontal agar natural seperti cermin
-        capCtx.save();
-        capCtx.scale(-1, 1);
-        capCtx.drawImage(video, -480, 0, 480, 360);
-        capCtx.restore();
-
-        const imageBase64 = capCanvas.toDataURL('image/jpeg', 0.80);
-
-        const activeThreshold = thresholdRef.current;
-
-        const handleNoHandDetected = () => {
-          noHandFramesRef.current += 1;
-          if (noHandFramesRef.current >= 2) {
-            wordBufferRef.current = [];
-            stabilityBufferRef.current = [];
-            lastAppendedRef.current.handReset = true;
-            setDetectedLabel('-');
-            setConfidence(0);
-            setStatusMessage('');
-          }
-        };
-
-        const handleStablePrediction = (res, isWordMode) => {
-          noHandFramesRef.current = 0;
-
-          if (!res.label) {
-            stabilityBufferRef.current.push(null);
-            if (stabilityBufferRef.current.length > 4) {
-              stabilityBufferRef.current.shift();
-            }
-            setConfidence(Math.round((res.confidence || 0) * 100));
-            setStatusMessage(res.message || '');
-            return;
-          }
-
-          setStatusMessage('');
-          stabilityBufferRef.current.push(res.label);
-          if (stabilityBufferRef.current.length > 4) {
-            stabilityBufferRef.current.shift();
-          }
-
-          // Tampilkan ke kartu hasil hanya jika minimal 2 frame berurutan sepakat (anti-kedip)
-          const lastTwoMatch =
-            stabilityBufferRef.current.length >= 2 &&
-            stabilityBufferRef.current.slice(-2).every((v) => v === res.label);
-          if (lastTwoMatch) {
-            setDetectedLabel(res.label);
-            setConfidence(Math.round((res.confidence || 0) * 100));
-          }
-
-          // Masukkan ke teks terjemahan hanya jika stabil selama 3 frame berurutan
-          const lastThreeMatch =
-            stabilityBufferRef.current.length >= 3 &&
-            stabilityBufferRef.current.slice(-3).every((v) => v === res.label);
-
-          if (!lastThreeMatch) return;
-
-          const nowMs = Date.now();
-          const elapsed = nowMs - lastAppendedRef.current.time;
-          const isSameLabel = lastAppendedRef.current.label === res.label;
-          const minGlobalGap = isWordMode
-            ? cooldownRef.current
-            : Math.min(cooldownRef.current, 1400);
-
-          if (elapsed < minGlobalGap) return;
-
-          // Untuk kata dasar yang sama persis, wajib turunkan tangan / jeda lebih lama agar tidak spam "HALO HALO"
-          if (isSameLabel && !lastAppendedRef.current.handReset) {
-            const repeatWait = isWordMode
-              ? Math.max(4000, cooldownRef.current * 2)
-              : Math.max(2200, cooldownRef.current * 1.2);
-            if (elapsed < repeatWait) return;
-          }
-
-          setTranslatedText((prev) => {
-            if (!isWordMode) return prev + res.label;
-            return prev ? `${prev} ${res.label}` : res.label;
-          });
-          lastAppendedRef.current = {
-            label: res.label,
-            time: nowMs,
-            handReset: false,
-          };
-        };
-
-        if (mode === 'letter') {
+        if (currentMode === 'letter') {
           const res = await predictLetter({
             imageBase64,
-            modelType,
+            modelType: currentModelType,
             threshold: activeThreshold,
           });
-          if (!isRunning) return;
-
-          setHandDetected(res.hand_detected);
-          setLatencyMs(res.inference_time_ms || 0);
-          setFps(Math.min(30, Math.round(currentFps)));
-          drawLandmarksOnCanvas(res.landmarks);
-
-          if (res.hand_detected) {
-            handleStablePrediction(res, false);
-          } else {
-            handleNoHandDetected();
-          }
+          if (isRunning) processPredictionResponse(res, false);
         } else {
-          // Mode Kata Dasar: kirim citra terbaru + riwayat sequence sekaligus dalam 1 request
           const wordRes = await predictWord({
             imageBase64,
             sequenceFeatures: wordBufferRef.current.slice(-29),
             threshold: activeThreshold,
           });
           if (!isRunning) return;
-
-          setHandDetected(wordRes.hand_detected);
-          setLatencyMs(wordRes.inference_time_ms || 0);
-          setFps(Math.min(30, Math.round(currentFps)));
-          drawLandmarksOnCanvas(wordRes.landmarks);
-
           if (wordRes.hand_detected && wordRes.normalized_features?.length === 63) {
             wordBufferRef.current.push(wordRes.normalized_features);
             if (wordBufferRef.current.length > 30) {
               wordBufferRef.current.shift();
             }
-            handleStablePrediction(wordRes, true);
-          } else {
-            handleNoHandDetected();
           }
+          processPredictionResponse(
+            {
+              ...wordRes,
+              buffer_count: wordBufferRef.current.length,
+              buffer_target: 10,
+            },
+            true
+          );
         }
       } catch {
-        // Abaikan kegagalan jaringan sesaat agar loop tetap berjalan
+        // Abaikan kegagalan sementara
       } finally {
         inFlight = false;
+        scheduleNext(110);
       }
-    }, 110);
+    };
+
+    const connectWebSocket = () => {
+      if (!isRunning) return;
+      try {
+        const ws = new WebSocket(getPredictWebSocketUrl());
+        wsRef.current = ws;
+
+        ws.onopen = () => {
+          if (!isRunning) {
+            ws.close();
+            return;
+          }
+          wsConnectedRef.current = true;
+          setConnectionMode('websocket');
+          inFlight = false;
+          scheduleNext(15);
+        };
+
+        ws.onmessage = (event) => {
+          if (!isRunning) return;
+          try {
+            const res = JSON.parse(event.data);
+            if (res.reset_ack) return;
+            inFlight = false;
+            processPredictionResponse(res, modeRef.current === 'word');
+            scheduleNext(25);
+          } catch {
+            inFlight = false;
+            scheduleNext(40);
+          }
+        };
+
+        ws.onerror = () => {
+          wsConnectedRef.current = false;
+        };
+
+        ws.onclose = () => {
+          wsConnectedRef.current = false;
+          inFlight = false;
+          if (!isRunning) return;
+          setConnectionMode('http');
+          scheduleNext(110);
+          clearTimeout(reconnectTimer);
+          reconnectTimer = setTimeout(connectWebSocket, 3000);
+        };
+      } catch {
+        setConnectionMode('http');
+        scheduleNext(110);
+      }
+    };
+
+    connectWebSocket();
 
     return () => {
       isRunning = false;
-      clearInterval(interval);
+      wsConnectedRef.current = false;
+      clearTimeout(loopTimer);
+      clearTimeout(reconnectTimer);
+      if (wsRef.current) {
+        try {
+          wsRef.current.close();
+        } catch {
+          // ignore
+        }
+        wsRef.current = null;
+      }
     };
-  }, [cameraActive, mode, modelType]);
+  }, [cameraActive]);
 
   const handleBackspace = () => {
     setTranslatedText((prev) => {
@@ -413,6 +631,16 @@ export default function TranslatorPage({ onViewAllHistory }) {
     setRecentHistory(updated.slice(0, 3));
   };
 
+  const sendServerBufferReset = () => {
+    if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+      try {
+        wsRef.current.send(JSON.stringify({ reset_buffer: true }));
+      } catch {
+        // ignore
+      }
+    }
+  };
+
   const handleReset = () => {
     if (translatedText.trim()) {
       handleSaveToHistory();
@@ -420,8 +648,20 @@ export default function TranslatorPage({ onViewAllHistory }) {
     setTranslatedText('');
     setDetectedLabel('-');
     setConfidence(0);
+    setStatusMessage('');
     wordBufferRef.current = [];
     stabilityBufferRef.current = [];
+    lastAppendedRef.current = { label: '', time: 0, handReset: true };
+    lastCommitFlashRef.current = { label: '', time: 0 };
+    setHoldState((prev) => ({
+      ...prev,
+      status: 'idle',
+      candidate: '',
+      count: 0,
+      bufferCount: 0,
+      cooldownRemainingMs: 0,
+    }));
+    sendServerBufferReset();
   };
 
   const switchMode = (newMode) => {
@@ -430,9 +670,20 @@ export default function TranslatorPage({ onViewAllHistory }) {
     stabilityBufferRef.current = [];
     noHandFramesRef.current = 0;
     lastAppendedRef.current = { label: '', time: 0, handReset: true };
+    lastCommitFlashRef.current = { label: '', time: 0 };
     setDetectedLabel('-');
     setConfidence(0);
     setStatusMessage('');
+    setHoldState({
+      status: 'idle',
+      candidate: '',
+      count: 0,
+      target: wsConnectedRef.current ? (newMode === 'word' ? 4 : 5) : 3,
+      bufferCount: 0,
+      bufferTarget: newMode === 'word' ? 10 : 1,
+      cooldownRemainingMs: 0,
+    });
+    sendServerBufferReset();
   };
 
   const handleCopy = async () => {
@@ -552,16 +803,83 @@ export default function TranslatorPage({ onViewAllHistory }) {
               </span>
             </div>
 
-            {/* Badge FPS & Latensi Kanan Atas (Uji T-09) */}
+            {/* Badge FPS, Latensi, & Koneksi WebSocket Kanan Atas (Uji T-09) */}
             {cameraActive && (
-              <div className="absolute right-3 top-3 rounded-full bg-slate-900/80 px-3 py-1 text-[11px] font-mono text-emerald-300 backdrop-blur">
-                {fps} FPS • {latencyMs} ms
+              <div className="absolute right-3 top-3 flex items-center gap-1.5">
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold backdrop-blur ${
+                    connectionMode === 'websocket'
+                      ? 'bg-emerald-950/80 text-emerald-300 border border-emerald-500/30'
+                      : 'bg-amber-950/80 text-amber-300 border border-amber-500/30'
+                  }`}
+                >
+                  <Zap className="h-3 w-3" />
+                  {connectionMode === 'websocket' ? 'WS' : 'HTTP'}
+                </span>
+                <span className="rounded-full bg-slate-900/80 px-3 py-1 text-[11px] font-mono text-emerald-300 backdrop-blur">
+                  {fps} FPS • {latencyMs} ms
+                </span>
               </div>
             )}
 
-            {/* Badge Bawah Video */}
-            <div className="absolute bottom-3 left-3 rounded-lg bg-slate-900/80 px-3 py-1 text-xs text-slate-200 backdrop-blur">
-              Isyarat Terakhir: <span className="font-bold text-emerald-300">{detectedLabel}</span>
+            {/* Badge Bawah Video + Mini Hold-Progress Bar */}
+            <div className="absolute bottom-3 left-3 right-3 flex items-end justify-between gap-3">
+              <div className="min-w-[180px] rounded-xl bg-slate-900/85 px-3 py-2 text-xs text-slate-200 backdrop-blur">
+                <div className="flex items-center justify-between gap-3">
+                  <span>
+                    Isyarat:{' '}
+                    <span className="font-bold text-emerald-300">
+                      {holdState.candidate || detectedLabel}
+                    </span>
+                  </span>
+                  {holdState.status === 'holding' && (
+                    <span className="font-mono text-[11px] text-teal-300">
+                      {holdState.count}/{holdState.target}
+                    </span>
+                  )}
+                  {holdState.status === 'buffering' && (
+                    <span className="font-mono text-[11px] text-amber-300">
+                      {holdState.bufferCount}/{holdState.bufferTarget}
+                    </span>
+                  )}
+                  {holdState.status === 'committed' && (
+                    <span className="font-bold text-[11px] text-emerald-400">✓ Masuk!</span>
+                  )}
+                  {holdState.status === 'cooldown' && (
+                    <span className="font-mono text-[11px] text-slate-400">
+                      Jeda {(holdState.cooldownRemainingMs / 1000).toFixed(1)}s
+                    </span>
+                  )}
+                </div>
+
+                {/* Mini Bar Progres Tahan di HUD Kamera */}
+                <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-700/80">
+                  <div
+                    className={`h-full rounded-full transition-all duration-150 ${
+                      holdState.status === 'committed'
+                        ? 'bg-emerald-400'
+                        : holdState.status === 'buffering'
+                        ? 'bg-amber-400'
+                        : holdState.status === 'holding'
+                        ? 'bg-teal-400'
+                        : 'bg-slate-600'
+                    }`}
+                    style={{
+                      width: `${
+                        holdState.status === 'committed'
+                          ? 100
+                          : holdState.status === 'holding'
+                          ? Math.round((holdState.count / Math.max(holdState.target, 1)) * 100)
+                          : holdState.status === 'buffering'
+                          ? Math.round(
+                              (holdState.bufferCount / Math.max(holdState.bufferTarget, 1)) * 100
+                            )
+                          : 0
+                      }%`,
+                    }}
+                  />
+                </div>
+              </div>
             </div>
 
             {cameraError && !cameraActive && (
@@ -693,10 +1011,21 @@ export default function TranslatorPage({ onViewAllHistory }) {
                         : SIBI_WORD_GUIDE.find((g) => g.label === detectedLabel)?.desc) ||
                       'Gestur SIBI terdeteksi'}
                 </div>
-                <div className="mt-1.5 flex items-center gap-1.5">
+                <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                   <span className="rounded bg-teal-100 px-2 py-0.5 text-[10px] font-semibold text-teal-800">
                     {mode === 'letter' ? 'Abjad Tunggal' : 'Kata Dasar'}
                   </span>
+                  {isTrainedModel !== null && (
+                    <span
+                      className={`rounded px-2 py-0.5 text-[10px] font-semibold ${
+                        isTrainedModel
+                          ? 'bg-indigo-100 text-indigo-800'
+                          : 'bg-amber-100 text-amber-800'
+                      }`}
+                    >
+                      {isTrainedModel ? 'Model ML Terlatih' : 'Mode Demo (Heuristik)'}
+                    </span>
+                  )}
                   {detectedLabel !== '-' && (
                     <span className="rounded bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">
                       • Status Valid
@@ -706,16 +1035,90 @@ export default function TranslatorPage({ onViewAllHistory }) {
               </div>
             </div>
 
-            <div className="mt-4">
-              <div className="mb-1 flex items-center justify-between text-xs">
-                <span className="font-medium text-slate-600">Tingkat kepercayaan</span>
-                <span className="font-bold text-teal-800">{confidence}%</span>
+            <div className="mt-4 space-y-3">
+              {/* Bar Tingkat Kepercayaan */}
+              <div>
+                <div className="mb-1 flex items-center justify-between text-xs">
+                  <span className="font-medium text-slate-600">Tingkat kepercayaan</span>
+                  <span className="font-bold text-teal-800">{confidence}%</span>
+                </div>
+                <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
+                  <div
+                    className="h-full rounded-full bg-teal-600 transition-all duration-200"
+                    style={{ width: `${Math.min(100, Math.max(0, confidence))}%` }}
+                  />
+                </div>
               </div>
-              <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
-                <div
-                  className="h-full rounded-full bg-teal-600 transition-all duration-200"
-                  style={{ width: `${Math.min(100, Math.max(0, confidence))}%` }}
-                />
+
+              {/* Indikator Visual Hold-Progress (Kunci Gestur ke Teks) */}
+              <div className="rounded-xl border border-slate-100 bg-slate-50 p-3">
+                <div className="mb-1.5 flex items-center justify-between text-xs">
+                  <span className="font-semibold text-slate-700">
+                    {holdState.status === 'committed'
+                      ? `✓ "${holdState.candidate}" masuk ke teks!`
+                      : holdState.status === 'holding'
+                      ? `Tahan gestur "${holdState.candidate}"...`
+                      : holdState.status === 'buffering'
+                      ? 'Mengumpulkan urutan gerakan...'
+                      : holdState.status === 'cooldown'
+                      ? 'Jeda anti-spam sebelum isyarat berikutnya'
+                      : 'Progres Kunci Gestur (Hold)'}
+                  </span>
+                  <span
+                    className={`font-mono text-[11px] font-bold ${
+                      holdState.status === 'committed'
+                        ? 'text-emerald-600'
+                        : holdState.status === 'holding'
+                        ? 'text-teal-700'
+                        : holdState.status === 'buffering'
+                        ? 'text-amber-700'
+                        : 'text-slate-400'
+                    }`}
+                  >
+                    {holdState.status === 'committed'
+                      ? '100%'
+                      : holdState.status === 'holding'
+                      ? `${holdState.count}/${holdState.target}`
+                      : holdState.status === 'buffering'
+                      ? `${holdState.bufferCount}/${holdState.bufferTarget}`
+                      : holdState.status === 'cooldown'
+                      ? `${(holdState.cooldownRemainingMs / 1000).toFixed(1)} dtk`
+                      : 'Siap'}
+                  </span>
+                </div>
+                <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200">
+                  <div
+                    className={`h-full rounded-full transition-all duration-150 ${
+                      holdState.status === 'committed'
+                        ? 'bg-emerald-500'
+                        : holdState.status === 'holding'
+                        ? 'bg-teal-600'
+                        : holdState.status === 'buffering'
+                        ? 'bg-amber-500'
+                        : holdState.status === 'cooldown'
+                        ? 'bg-slate-400'
+                        : 'bg-slate-300'
+                    }`}
+                    style={{
+                      width: `${
+                        holdState.status === 'committed'
+                          ? 100
+                          : holdState.status === 'holding'
+                          ? Math.round((holdState.count / Math.max(holdState.target, 1)) * 100)
+                          : holdState.status === 'buffering'
+                          ? Math.round(
+                              (holdState.bufferCount / Math.max(holdState.bufferTarget, 1)) * 100
+                            )
+                          : holdState.status === 'cooldown'
+                          ? Math.min(
+                              100,
+                              Math.round((holdState.cooldownRemainingMs / Math.max(cooldownMs, 1)) * 100)
+                            )
+                          : 0
+                      }%`,
+                    }}
+                  />
+                </div>
               </div>
             </div>
           </div>
