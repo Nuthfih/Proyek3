@@ -24,32 +24,32 @@ const HAND_CONNECTIONS = [
 ];
 
 const SIBI_LETTER_GUIDE = [
-  { label: 'A', desc: 'Kepalan tangan, ibu jari menempel tegak di sisi telunjuk' },
-  { label: 'B', desc: 'Keempat jari lurus rapat ke atas, ibu jari ditekuk di telapak' },
-  { label: 'C', desc: 'Kelima jari melengkung membentuk huruf C' },
-  { label: 'D', desc: 'Telunjuk lurus ke atas, 3 jari lain menyentuh ibu jari' },
-  { label: 'E', desc: 'Kelima jari ditekuk merapat ke telapak tangan' },
-  { label: 'F', desc: 'Ujung telunjuk & ibu jari bertemu, 3 jari lain lurus ke atas' },
-  { label: 'G', desc: 'Telunjuk dan ibu jari lurus mengarah ke samping' },
-  { label: 'H', desc: 'Telunjuk dan jari tengah lurus rapat ke samping' },
-  { label: 'I', desc: 'Jari kelingking lurus ke atas, 4 jari lainnya mengepal' },
-  { label: 'J', desc: 'Jari kelingking mengayun membentuk lengkungan J' },
-  { label: 'K', desc: 'Telunjuk & tengah lurus terbuka, ibu jari di tengahnya' },
-  { label: 'L', desc: 'Telunjuk lurus ke atas & ibu jari ke samping (90°)' },
-  { label: 'M', desc: 'Ibu jari diselipkan di bawah 3 jari (telunjuk, tengah, manis)' },
-  { label: 'N', desc: 'Ibu jari diselipkan di bawah 2 jari (telunjuk & tengah)' },
-  { label: 'O', desc: 'Semua ujung jari bertemu ibu jari membentuk bulatan O' },
-  { label: 'P', desc: 'Seperti huruf K namun diarahkan condong ke bawah' },
-  { label: 'Q', desc: 'Telunjuk dan ibu jari mengarah ke bawah' },
-  { label: 'R', desc: 'Jari telunjuk dan jari tengah lurus menyilang' },
-  { label: 'S', desc: 'Kepalan rapat, ibu jari menyilang di depan jari-jari' },
-  { label: 'T', desc: 'Ibu jari diselipkan di antara telunjuk dan jari tengah' },
-  { label: 'U', desc: 'Jari telunjuk dan jari tengah lurus rapat ke atas' },
-  { label: 'V', desc: 'Jari telunjuk dan jari tengah lurus terbuka (V)' },
-  { label: 'W', desc: 'Tiga jari (telunjuk, tengah, manis) lurus terbuka (W)' },
-  { label: 'X', desc: 'Jari telunjuk ditekuk membentuk kait' },
-  { label: 'Y', desc: 'Ibu jari & kelingking terentang, 3 jari tengah ditekuk' },
-  { label: 'Z', desc: 'Jari telunjuk menggambar pola huruf Z di udara' },
+  { label: 'A', img: '/images/letters/A.png', desc: 'Kepalan tangan, ibu jari menempel tegak di sisi telunjuk' },
+  { label: 'B', img: '/images/letters/B.png', desc: 'Keempat jari lurus rapat ke atas, ibu jari ditekuk di telapak' },
+  { label: 'C', img: '/images/letters/C.png', desc: 'Kelima jari melengkung membentuk huruf C' },
+  { label: 'D', img: '/images/letters/D.png', desc: 'Telunjuk lurus ke atas, 3 jari lain menyentuh ibu jari' },
+  { label: 'E', img: '/images/letters/E.png', desc: 'Kelima jari ditekuk merapat ke telapak tangan' },
+  { label: 'F', img: '/images/letters/F.png', desc: 'Ujung telunjuk & ibu jari bertemu, 3 jari lain lurus ke atas' },
+  { label: 'G', img: '/images/letters/G.png', desc: 'Telunjuk dan ibu jari lurus mengarah ke samping' },
+  { label: 'H', img: '/images/letters/H.png', desc: 'Telunjuk dan jari tengah lurus rapat ke samping' },
+  { label: 'I', img: '/images/letters/I.png', desc: 'Jari kelingking lurus ke atas, 4 jari lainnya mengepal' },
+  { label: 'J', img: '/images/letters/J.png', desc: 'Jari kelingking mengayun membentuk lengkungan J' },
+  { label: 'K', img: '/images/letters/K.png', desc: 'Telunjuk & tengah lurus terbuka, ibu jari di tengahnya' },
+  { label: 'L', img: '/images/letters/L.png', desc: 'Telunjuk lurus ke atas & ibu jari ke samping (90°)' },
+  { label: 'M', img: '/images/letters/M.png', desc: 'Ibu jari diselipkan di bawah 3 jari (telunjuk, tengah, manis)' },
+  { label: 'N', img: '/images/letters/N.png', desc: 'Ibu jari diselipkan di bawah 2 jari (telunjuk & tengah)' },
+  { label: 'O', img: '/images/letters/O.png', desc: 'Semua ujung jari bertemu ibu jari membentuk bulatan O' },
+  { label: 'P', img: '/images/letters/P.png', desc: 'Seperti huruf K namun diarahkan condong ke bawah' },
+  { label: 'Q', img: '/images/letters/Q.png', desc: 'Telunjuk dan ibu jari mengarah ke bawah' },
+  { label: 'R', img: '/images/letters/R.png', desc: 'Jari telunjuk dan jari tengah lurus menyilang' },
+  { label: 'S', img: '/images/letters/S.png', desc: 'Kepalan rapat, ibu jari menyilang di depan jari-jari' },
+  { label: 'T', img: '/images/letters/T.png', desc: 'Ibu jari diselipkan di antara telunjuk dan jari tengah' },
+  { label: 'U', img: '/images/letters/U.png', desc: 'Jari telunjuk dan jari tengah lurus rapat ke atas' },
+  { label: 'V', img: '/images/letters/V.png', desc: 'Jari telunjuk dan jari tengah lurus terbuka (V)' },
+  { label: 'W', img: '/images/letters/W.png', desc: 'Tiga jari (telunjuk, tengah, manis) lurus terbuka (W)' },
+  { label: 'X', img: '/images/letters/X.png', desc: 'Jari telunjuk ditekuk membentuk kait' },
+  { label: 'Y', img: '/images/letters/Y.png', desc: 'Ibu jari & kelingking terentang, 3 jari tengah ditekuk' },
+  { label: 'Z', img: '/images/letters/Z.png', desc: 'Jari telunjuk menggambar pola huruf Z di udara' },
 ];
 
 const SIBI_WORD_GUIDE = [
@@ -989,9 +989,24 @@ export default function TranslatorPage({ onViewAllHistory }) {
             </div>
 
             <div className="mt-4 flex items-center gap-4 rounded-xl border border-slate-100 bg-slate-50 p-4">
-              <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-teal-700 text-2xl font-extrabold text-white shadow-sm">
-                {detectedLabel.slice(0, 2)}
-              </div>
+              {mode === 'letter' &&
+              detectedLabel !== '-' &&
+              SIBI_LETTER_GUIDE.some((g) => g.label === detectedLabel) ? (
+                <div className="relative flex h-16 w-16 shrink-0 items-center justify-center rounded-xl border border-teal-200 bg-white p-1 shadow-sm">
+                  <img
+                    src={`/images/letters/${detectedLabel}.png`}
+                    alt={`Huruf ${detectedLabel}`}
+                    className="h-full w-full object-contain"
+                  />
+                  <span className="absolute -bottom-1.5 -right-1.5 flex h-6 w-6 items-center justify-center rounded-md bg-teal-700 text-[11px] font-extrabold text-white shadow">
+                    {detectedLabel}
+                  </span>
+                </div>
+              ) : (
+                <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-teal-700 text-2xl font-extrabold text-white shadow-sm">
+                  {detectedLabel.slice(0, 2)}
+                </div>
+              )}
               <div className="min-w-0 flex-1">
                 <div className="truncate text-base font-bold text-slate-900">
                   {detectedLabel === '-'
@@ -1291,26 +1306,38 @@ export default function TranslatorPage({ onViewAllHistory }) {
             return (
               <div
                 key={g.label}
-                className={`flex items-start gap-2.5 rounded-xl border p-3 transition ${
+                className={`flex flex-col rounded-xl border p-3 transition ${
                   isDetected
                     ? 'border-teal-600 bg-teal-50 ring-2 ring-teal-500/30'
                     : 'border-slate-200 bg-slate-50/70 hover:bg-slate-100/80'
                 }`}
               >
-                <span
-                  className={`flex h-8 min-w-[32px] shrink-0 items-center justify-center rounded-lg px-2 text-xs font-extrabold ${
-                    isDetected
-                      ? 'bg-teal-700 text-white'
-                      : 'bg-white text-teal-800 border border-slate-200'
-                  }`}
-                >
-                  {g.label}
-                </span>
-                <div className="min-w-0">
-                  <div className="text-xs font-bold text-slate-900">
-                    {mode === 'letter' ? `Huruf ${g.label}` : g.label}
+                {g.img && (
+                  <div className="mb-2.5 flex h-24 w-full items-center justify-center rounded-lg border border-slate-200/80 bg-white p-1.5">
+                    <img
+                      src={g.img}
+                      alt={`Isyarat SIBI Huruf ${g.label}`}
+                      loading="lazy"
+                      className="h-full w-auto object-contain"
+                    />
                   </div>
-                  <p className="mt-0.5 text-[11px] leading-snug text-slate-600">{g.desc}</p>
+                )}
+                <div className="flex items-start gap-2.5">
+                  <span
+                    className={`flex h-7 min-w-[28px] shrink-0 items-center justify-center rounded-lg px-1.5 text-xs font-extrabold ${
+                      isDetected
+                        ? 'bg-teal-700 text-white'
+                        : 'bg-white text-teal-800 border border-slate-200'
+                    }`}
+                  >
+                    {g.label}
+                  </span>
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-slate-900">
+                      {mode === 'letter' ? `Huruf ${g.label}` : g.label}
+                    </div>
+                    <p className="mt-0.5 text-[11px] leading-snug text-slate-600">{g.desc}</p>
+                  </div>
                 </div>
               </div>
             );
