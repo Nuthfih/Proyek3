@@ -7,9 +7,6 @@ from fastapi.middleware.cors import CORSMiddleware
 from .config import (
     FEATURE_SIZE,
     SEQUENCE_LENGTH,
-    RF_LETTER_MODEL_PATH,
-    FFNN_LETTER_MODEL_PATH,
-    LSTM_WORD_MODEL_PATH,
     SIBI_LETTER_GUIDE,
     SIBI_WORD_GUIDE,
 )
@@ -31,12 +28,17 @@ app = FastAPI(
     version="1.0.0",
 )
 
+allowed_origins = os.getenv(
+    "ALLOWED_ORIGINS",
+    "http://localhost:5173,http://127.0.0.1:5173",
+).split(",")
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=[origin.strip() for origin in allowed_origins if origin.strip()],
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Content-Type"],
 )
 
 # Ambang deteksi tangan 0.65 agar tidak menangkap motif baju/bayangan sebagai tangan palsu
@@ -53,9 +55,9 @@ def health_check():
         "feature_size": FEATURE_SIZE,
         "sequence_length": SEQUENCE_LENGTH,
         "models_loaded": {
-            "random_forest_letter": os.path.exists(RF_LETTER_MODEL_PATH),
-            "ffnn_letter": os.path.exists(FFNN_LETTER_MODEL_PATH),
-            "lstm_word": os.path.exists(LSTM_WORD_MODEL_PATH),
+            "random_forest_letter": predictor.rf_model is not None,
+            "ffnn_letter": predictor.ffnn_loaded,
+            "lstm_word": predictor.lstm_loaded,
         },
         "letter_labels": predictor.letter_labels,
         "word_labels": predictor.word_labels,
@@ -125,13 +127,18 @@ def predict_letter_endpoint(payload: LetterPredictRequest):
     label, confidence, _ = predictor.predict_letter(features_63, model_type=payload.model_type)
     total_ms = (time.perf_counter() - t_start) * 1000.0
     passed = (label is not None) and (confidence >= payload.threshold)
+    uses_ml = (
+        (payload.model_type == "random_forest" and predictor.rf_model is not None)
+        or (payload.model_type == "ffnn" and predictor.ffnn_loaded)
+    )
+    actual_model = payload.model_type if uses_ml else "heuristic"
 
     return PredictResponse(
         hand_detected=True,
         label=label if passed else None,
         confidence=round(confidence, 4),
         passed_threshold=passed,
-        model_used=payload.model_type,
+        model_used=actual_model,
         inference_time_ms=round(total_ms, 2),
         landmarks=landmarks_out,
         normalized_features=features_63.tolist(),
@@ -202,12 +209,13 @@ def predict_word_endpoint(payload: WordPredictRequest):
             label, confidence, _ = predictor.predict_word(seq_arr)
             total_ms = (time.perf_counter() - t_start) * 1000.0
             passed = (label is not None) and (confidence >= payload.threshold)
+            actual_model = "lstm" if predictor.lstm_loaded else "heuristic"
             return PredictResponse(
                 hand_detected=True,
                 label=label if passed else None,
                 confidence=round(confidence, 4),
                 passed_threshold=passed,
-                model_used="lstm",
+                model_used=actual_model,
                 inference_time_ms=round(total_ms, 2),
                 landmarks=landmarks_out,
                 normalized_features=features_63.tolist() if hand_detected else [],

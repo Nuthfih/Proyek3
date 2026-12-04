@@ -16,10 +16,14 @@ class LetterPredictRequest(BaseModel):
     atau vektor 63 fitur landmark secara langsung untuk pengujian.
     """
     image_base64: Optional[str] = Field(
-        None, description="Bingkai gambar kamera dalam format Base64 (JPEG/PNG)"
+        None,
+        max_length=5_000_000,
+        description="Bingkai gambar kamera dalam format Base64 (JPEG/PNG)",
     )
     features: Optional[List[float]] = Field(
-        None, description="Opsional: Vektor 63 fitur landmark yang sudah dinormalisasi"
+        None,
+        max_length=63,
+        description="Opsional: Vektor 63 fitur landmark yang sudah dinormalisasi",
     )
     model_type: Literal["random_forest", "ffnn"] = Field(
         "random_forest", description="Model klasifikasi abjad yang digunakan"
@@ -35,10 +39,14 @@ class WordPredictRequest(BaseModel):
     Dapat menerima urutan bingkai fitur beserta bingkai kamera terbaru.
     """
     sequence_features: Optional[List[List[float]]] = Field(
-        None, description="Urutan bingkai x 63 fitur landmark ternormalisasi"
+        None,
+        max_length=30,
+        description="Urutan bingkai x 63 fitur landmark ternormalisasi",
     )
     image_base64: Optional[str] = Field(
-        None, description="Bingkai gambar kamera dalam format Base64 untuk diekstraksi"
+        None,
+        max_length=5_000_000,
+        description="Bingkai gambar kamera dalam format Base64 untuk diekstraksi",
     )
     threshold: float = Field(
         0.70, ge=0.0, le=1.0, description="Ambang kepercayaan (confidence threshold)"

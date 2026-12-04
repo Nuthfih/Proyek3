@@ -1,5 +1,6 @@
 import os
 import base64
+import threading
 import urllib.request
 from dataclasses import dataclass
 from typing import Tuple, List, Optional
@@ -84,6 +85,7 @@ class HandLandmarkExtractor:
             running_mode=vision.RunningMode.IMAGE,
         )
         self.detector = vision.HandLandmarker.create_from_options(options)
+        self._detect_lock = threading.Lock()
 
     @staticmethod
     def _is_valid_hand_geometry(raw_points: np.ndarray) -> bool:
@@ -143,7 +145,8 @@ class HandLandmarkExtractor:
 
         image_rgb = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB)
         mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=image_rgb)
-        result = self.detector.detect(mp_image)
+        with self._detect_lock:
+            result = self.detector.detect(mp_image)
 
         if not result.hand_landmarks or len(result.hand_landmarks) == 0:
             return False, [], np.zeros(FEATURE_SIZE, dtype=np.float32)

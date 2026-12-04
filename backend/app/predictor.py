@@ -1,12 +1,23 @@
+from __future__ import annotations
+
 import os
 import json
 import time
 from typing import Tuple, List, Optional
 import numpy as np
 import joblib
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
+
+try:
+    import torch
+    import torch.nn as nn
+    import torch.nn.functional as F
+    TORCH_AVAILABLE = True
+except (ImportError, OSError) as e:
+    torch = None
+    nn = None
+    F = None
+    TORCH_AVAILABLE = False
+    print(f"[WARN] PyTorch tidak dapat dimuat ({e}); model FFNN/LSTM dinonaktifkan sementara.")
 
 from .config import (
     MODELS_DIR,
@@ -22,7 +33,10 @@ from .config import (
 )
 
 
-class SignFFNN(nn.Module):
+_NNBase = nn.Module if TORCH_AVAILABLE else object
+
+
+class SignFFNN(_NNBase):
     """
     Model Feedforward Neural Network (FFNN) untuk klasifikasi gestur statis (Abjad SIBI).
     Masukan: Vektor 63 fitur landmark ternormalisasi.
@@ -44,7 +58,7 @@ class SignFFNN(nn.Module):
         return self.net(x)
 
 
-class SignLSTM(nn.Module):
+class SignLSTM(_NNBase):
     """
     Model Long Short-Term Memory (LSTM) untuk klasifikasi gestur dinamis (Kata Dasar SIBI).
     Masukan: Urutan bingkai berukuran (batch, 30, 63).
@@ -89,7 +103,11 @@ class SignPredictorManager:
 
     def __init__(self):
         os.makedirs(MODELS_DIR, exist_ok=True)
-        self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+        self.device = (
+            torch.device("cuda" if torch.cuda.is_available() else "cpu")
+            if TORCH_AVAILABLE
+            else None
+        )
 
         self.letter_labels: List[str] = self._load_or_init_labels(
             LABELS_LETTER_JSON, DEFAULT_LETTER_LABELS
@@ -101,6 +119,8 @@ class SignPredictorManager:
         self.rf_model = None
         self.ffnn_model = None
         self.lstm_model = None
+        self.ffnn_loaded = False
+        self.lstm_loaded = False
 
         self.reload_models()
 
@@ -122,41 +142,51 @@ class SignPredictorManager:
             LABELS_WORD_JSON, DEFAULT_WORD_LABELS
         )
 
+        self.rf_model = None
+        self.ffnn_loaded = False
+        self.lstm_loaded = False
+
         # 1. Muat Random Forest (Abjad)
         if os.path.exists(RF_LETTER_MODEL_PATH):
             try:
                 self.rf_model = joblib.load(RF_LETTER_MODEL_PATH)
                 print(f"[INFO] Model Random Forest dimuat dari {RF_LETTER_MODEL_PATH}")
             except Exception as e:
+                self.rf_model = None
                 print(f"[WARN] Gagal memuat Random Forest: {e}")
 
-        # 2. Muat FFNN (Abjad)
-        self.ffnn_model = SignFFNN(
-            input_size=FEATURE_SIZE, num_classes=len(self.letter_labels)
-        ).to(self.device)
-        if os.path.exists(FFNN_LETTER_MODEL_PATH):
-            try:
-                self.ffnn_model.load_state_dict(
-                    torch.load(FFNN_LETTER_MODEL_PATH, map_location=self.device, weights_only=True)
-                )
-                print(f"[INFO] Model FFNN dimuat dari {FFNN_LETTER_MODEL_PATH}")
-            except Exception as e:
-                print(f"[WARN] Gagal memuat bobot FFNN: {e}")
-        self.ffnn_model.eval()
+        # 2. Muat FFNN (Abjad) & 3. Muat LSTM (Kata Dasar)
+        if TORCH_AVAILABLE:
+            self.ffnn_model = SignFFNN(
+                input_size=FEATURE_SIZE, num_classes=len(self.letter_labels)
+            ).to(self.device)
+            if os.path.exists(FFNN_LETTER_MODEL_PATH):
+                try:
+                    self.ffnn_model.load_state_dict(
+                        torch.load(FFNN_LETTER_MODEL_PATH, map_location=self.device, weights_only=True)
+                    )
+                    self.ffnn_loaded = True
+                    print(f"[INFO] Model FFNN dimuat dari {FFNN_LETTER_MODEL_PATH}")
+                except Exception as e:
+                    print(f"[WARN] Gagal memuat bobot FFNN: {e}")
+            self.ffnn_model.eval()
 
-        # 3. Muat LSTM (Kata Dasar)
-        self.lstm_model = SignLSTM(
-            input_size=FEATURE_SIZE, num_classes=len(self.word_labels)
-        ).to(self.device)
-        if os.path.exists(LSTM_WORD_MODEL_PATH):
-            try:
-                self.lstm_model.load_state_dict(
-                    torch.load(LSTM_WORD_MODEL_PATH, map_location=self.device, weights_only=True)
-                )
-                print(f"[INFO] Model LSTM dimuat dari {LSTM_WORD_MODEL_PATH}")
-            except Exception as e:
-                print(f"[WARN] Gagal memuat bobot LSTM: {e}")
-        self.lstm_model.eval()
+            self.lstm_model = SignLSTM(
+                input_size=FEATURE_SIZE, num_classes=len(self.word_labels)
+            ).to(self.device)
+            if os.path.exists(LSTM_WORD_MODEL_PATH):
+                try:
+                    self.lstm_model.load_state_dict(
+                        torch.load(LSTM_WORD_MODEL_PATH, map_location=self.device, weights_only=True)
+                    )
+                    self.lstm_loaded = True
+                    print(f"[INFO] Model LSTM dimuat dari {LSTM_WORD_MODEL_PATH}")
+                except Exception as e:
+                    print(f"[WARN] Gagal memuat bobot LSTM: {e}")
+            self.lstm_model.eval()
+        else:
+            self.ffnn_model = None
+            self.lstm_model = None
 
     def predict_letter(
         self, features_63: np.ndarray, model_type: str = "random_forest"
@@ -174,7 +204,7 @@ class SignPredictorManager:
             best_idx = int(np.argmax(probs))
             label = str(classes[best_idx])
             confidence = float(probs[best_idx])
-        elif model_type == "ffnn" and os.path.exists(FFNN_LETTER_MODEL_PATH):
+        elif model_type == "ffnn" and self.ffnn_loaded:
             with torch.no_grad():
                 tensor_x = torch.tensor(x, dtype=torch.float32, device=self.device)
                 logits = self.ffnn_model(tensor_x)
@@ -206,7 +236,7 @@ class SignPredictorManager:
 
         seq_batch = seq.reshape(1, SEQUENCE_LENGTH, FEATURE_SIZE)
 
-        if os.path.exists(LSTM_WORD_MODEL_PATH):
+        if self.lstm_loaded:
             with torch.no_grad():
                 tensor_x = torch.tensor(seq_batch, dtype=torch.float32, device=self.device)
                 logits = self.lstm_model(tensor_x)

@@ -26,18 +26,30 @@ export function addTranslationHistory({ text, mode, confidence = 0.9 }) {
   };
 
   const updated = [newItem, ...current].slice(0, 100);
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+  } catch {
+    return current;
+  }
   return updated;
 }
 
 export function deleteHistoryItem(id) {
   const current = getTranslationHistory().filter((item) => item.id !== id);
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(current));
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(current));
+  } catch {
+    // Abaikan jika LocalStorage diblokir
+  }
   return current;
 }
 
 export function clearAllHistory() {
-  window.localStorage.removeItem(STORAGE_KEY);
+  try {
+    window.localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // Abaikan jika LocalStorage diblokir
+  }
   return [];
 }
 

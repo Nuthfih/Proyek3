@@ -63,7 +63,7 @@ Buka terminal pertama di direktori `backend/`:
 ```bash
 cd backend
 pip install -r requirements.txt
-uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 - Server API berjalan di: `http://127.0.0.1:8000`
 - Dokumentasi interaktif Swagger UI (untuk pengujian endpoint `/api/predict/letter` dan `/api/predict/word`): `http://127.0.0.1:8000/docs`

@@ -1,15 +1,27 @@
 import React, { useState } from 'react';
-import { Trash2, Copy, Search, Hand, ArrowRight } from 'lucide-react';
+import { Trash2, Copy, Search, Hand, ArrowRight, Volume2 } from 'lucide-react';
 import {
   getTranslationHistory,
   deleteHistoryItem,
   clearAllHistory,
 } from '../services/storage';
+import { isSpeechSupported, speakText } from '../services/speech';
 
 export default function HistoryPage({ onStartTranslate }) {
   const [items, setItems] = useState(() => getTranslationHistory());
   const [searchQuery, setSearchQuery] = useState('');
   const [filterMode, setFilterMode] = useState('Semua'); // 'Semua' | 'Abjad' | 'Kata Dasar'
+  const [copiedId, setCopiedId] = useState(null);
+
+  const handleCopyItem = async (item) => {
+    try {
+      await navigator.clipboard.writeText(item.text);
+      setCopiedId(item.id);
+      setTimeout(() => setCopiedId((prev) => (prev === item.id ? null : prev)), 1500);
+    } catch {
+      // Abaikan jika izin clipboard ditolak browser
+    }
+  };
 
   const filteredItems = items.filter((item) => {
     const matchMode = filterMode === 'Semua' || item.mode === filterMode;
@@ -126,13 +138,24 @@ export default function HistoryPage({ onStartTranslate }) {
               </div>
 
               <div className="flex items-center gap-2">
+                {isSpeechSupported() && (
+                  <button
+                    type="button"
+                    onClick={() => speakText(item.text)}
+                    className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-xs font-medium text-indigo-800 hover:bg-indigo-100"
+                    title="Bacakan dengan suara"
+                  >
+                    <Volume2 className="h-3.5 w-3.5" />
+                    Suara
+                  </button>
+                )}
                 <button
                   type="button"
-                  onClick={() => navigator.clipboard.writeText(item.text)}
+                  onClick={() => handleCopyItem(item)}
                   className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
                 >
                   <Copy className="h-3.5 w-3.5" />
-                  Salin
+                  {copiedId === item.id ? 'Tersalin' : 'Salin'}
                 </button>
                 <button
                   type="button"

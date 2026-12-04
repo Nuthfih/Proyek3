@@ -1,7 +1,7 @@
 import React from 'react';
-import { Camera, Zap, Monitor, Clock, Lock, Users, MessageSquare } from 'lucide-react';
+import { Camera, Zap, Monitor, Clock, Lock, Users, MessageSquare, BookOpen } from 'lucide-react';
 
-export default function HomePage({ onStartTranslate }) {
+export default function HomePage({ onStartTranslate, onOpenLearn }) {
   return (
     <div className="space-y-16 pb-16">
       {/* Bagian Hero (Gambar 3.4) */}
@@ -32,6 +32,14 @@ export default function HomePage({ onStartTranslate }) {
               >
                 <Camera className="h-4 w-4" />
                 Mulai Menerjemahkan
+              </button>
+              <button
+                type="button"
+                onClick={onOpenLearn}
+                className="inline-flex items-center gap-2 rounded-lg border border-teal-200 bg-teal-50 px-5 py-3 text-sm font-semibold text-teal-800 transition hover:bg-teal-100"
+              >
+                <BookOpen className="h-4 w-4" />
+                Belajar Isyarat SIBI
               </button>
               <a
                 href="#cara-kerja"

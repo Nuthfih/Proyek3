@@ -5,6 +5,7 @@ export default function Navbar({ activePage, onNavigate, backendReady }) {
   const navItems = [
     { id: 'home', label: 'Beranda' },
     { id: 'translator', label: 'Penerjemah' },
+    { id: 'learn', label: 'Belajar Isyarat' },
     { id: 'history', label: 'Riwayat' },
     { id: 'about', label: 'Tentang' },
   ];
@@ -61,7 +62,7 @@ export default function Navbar({ activePage, onNavigate, backendReady }) {
                 backendReady ? 'bg-emerald-500' : 'bg-amber-500'
               }`}
             />
-            {backendReady ? 'Sistem Siap' : 'Mode Offline / Demo'}
+            {backendReady ? 'Server Terhubung' : 'Server Offline'}
           </span>
         </div>
       </div>

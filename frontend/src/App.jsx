@@ -3,6 +3,7 @@ import Navbar from './components/Navbar';
 import HomePage from './pages/HomePage';
 import CameraPermission from './pages/CameraPermission';
 import TranslatorPage from './pages/TranslatorPage';
+import LearnPage from './pages/LearnPage';
 import HistoryPage from './pages/HistoryPage';
 import AboutPage from './pages/AboutPage';
 import { checkServerHealth } from './services/api';
@@ -13,9 +14,22 @@ export default function App() {
   const [backendReady, setBackendReady] = useState(false);
 
   useEffect(() => {
-    checkServerHealth()
-      .then(() => setBackendReady(true))
-      .catch(() => setBackendReady(false));
+    let active = true;
+    const pollHealth = () => {
+      checkServerHealth()
+        .then(() => {
+          if (active) setBackendReady(true);
+        })
+        .catch(() => {
+          if (active) setBackendReady(false);
+        });
+    };
+    pollHealth();
+    const timer = setInterval(pollHealth, 10000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
   }, []);
 
   const handleNavigate = (target) => {
@@ -37,7 +51,10 @@ export default function App() {
 
       <main className="flex-1">
         {activePage === 'home' && (
-          <HomePage onStartTranslate={() => handleNavigate('translator')} />
+          <HomePage
+            onStartTranslate={() => handleNavigate('translator')}
+            onOpenLearn={() => handleNavigate('learn')}
+          />
         )}
         {activePage === 'permission' && (
           <CameraPermission
@@ -49,6 +66,9 @@ export default function App() {
         )}
         {activePage === 'translator' && (
           <TranslatorPage onViewAllHistory={() => handleNavigate('history')} />
+        )}
+        {activePage === 'learn' && (
+          <LearnPage onStartTranslate={() => handleNavigate('translator')} />
         )}
         {activePage === 'history' && (
           <HistoryPage onStartTranslate={() => handleNavigate('translator')} />

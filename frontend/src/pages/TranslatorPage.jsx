@@ -9,9 +9,12 @@ import {
   Lock,
   Info,
   BookmarkPlus,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import { predictLetter, predictWord } from '../services/api';
 import { addTranslationHistory, getTranslationHistory } from '../services/storage';
+import { isSpeechSupported, speakText, stopSpeaking } from '../services/speech';
 
 const HAND_CONNECTIONS = [
   [0, 1], [1, 2], [2, 3], [3, 4],
@@ -82,6 +85,8 @@ export default function TranslatorPage({ onViewAllHistory }) {
   const [latencyMs, setLatencyMs] = useState(0);
   const [fps, setFps] = useState(0);
   const [statusMessage, setStatusMessage] = useState('');
+  const [backendError, setBackendError] = useState('');
+  const [actualModelUsed, setActualModelUsed] = useState('');
 
   // Pengaturan Filter Anti-Spam (Kebutuhan F-07)
   const [confidenceThreshold, setConfidenceThreshold] = useState(0.75);
@@ -90,6 +95,8 @@ export default function TranslatorPage({ onViewAllHistory }) {
   // Penyangga huruf/kata (Kebutuhan F-07)
   const [translatedText, setTranslatedText] = useState('');
   const [copied, setCopied] = useState(false);
+  const [autoSpeak, setAutoSpeak] = useState(false);
+  const [isSpeaking, setIsSpeaking] = useState(false);
   const [recentHistory, setRecentHistory] = useState(() => getTranslationHistory().slice(0, 3));
 
   const wordBufferRef = useRef([]);
@@ -102,19 +109,26 @@ export default function TranslatorPage({ onViewAllHistory }) {
   thresholdRef.current = confidenceThreshold;
   const cooldownRef = useRef(cooldownMs);
   cooldownRef.current = cooldownMs;
+  const autoSpeakRef = useRef(autoSpeak);
+  autoSpeakRef.current = autoSpeak;
+
+  const refreshDevices = async () => {
+    try {
+      const list = await navigator.mediaDevices?.enumerateDevices();
+      if (!list) return;
+      const cams = list.filter((d) => d.kind === 'videoinput');
+      setDevices(cams);
+      if (cams.length > 0) {
+        setSelectedDeviceId((prev) => prev || cams[0].deviceId);
+      }
+    } catch {
+      // Abaikan jika browser membatasi enumerasi perangkat
+    }
+  };
 
   useEffect(() => {
-    navigator.mediaDevices
-      ?.enumerateDevices()
-      .then((list) => {
-        const cams = list.filter((d) => d.kind === 'videoinput');
-        setDevices(cams);
-        if (cams.length > 0 && !selectedDeviceId) {
-          setSelectedDeviceId(cams[0].deviceId);
-        }
-      })
-      .catch(() => {});
-  }, [selectedDeviceId]);
+    refreshDevices();
+  }, []);
 
   const startCamera = async (deviceIdOverride) => {
     setCameraError('');
@@ -151,6 +165,7 @@ export default function TranslatorPage({ onViewAllHistory }) {
 
       setCameraError('');
       setCameraActive(true);
+      refreshDevices();
     } catch (err) {
       if (err?.name === 'AbortError') return;
       setCameraError('Kamera tidak dapat diakses. Pastikan izin kamera telah diberikan.');
@@ -170,7 +185,10 @@ export default function TranslatorPage({ onViewAllHistory }) {
 
   useEffect(() => {
     startCamera();
-    return () => stopCamera();
+    return () => {
+      stopCamera();
+      stopSpeaking();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -248,14 +266,24 @@ export default function TranslatorPage({ onViewAllHistory }) {
       lastFrameTime = tNow;
 
       try {
+        const capW = 480;
+        const vidW = video.videoWidth || 640;
+        const vidH = video.videoHeight || 480;
+        const capH = Math.max(1, Math.round((capW * vidH) / vidW));
+
         const capCanvas = captureCanvasRef.current;
-        capCanvas.width = 480;
-        capCanvas.height = 360;
+        capCanvas.width = capW;
+        capCanvas.height = capH;
+        if (overlayCanvasRef.current) {
+          if (overlayCanvasRef.current.width !== vidW) overlayCanvasRef.current.width = vidW;
+          if (overlayCanvasRef.current.height !== vidH) overlayCanvasRef.current.height = vidH;
+        }
+
         const capCtx = capCanvas.getContext('2d');
         // Flip horizontal agar natural seperti cermin
         capCtx.save();
         capCtx.scale(-1, 1);
-        capCtx.drawImage(video, -480, 0, 480, 360);
+        capCtx.drawImage(video, -capW, 0, capW, capH);
         capCtx.restore();
 
         const imageBase64 = capCanvas.toDataURL('image/jpeg', 0.80);
@@ -330,6 +358,9 @@ export default function TranslatorPage({ onViewAllHistory }) {
             if (!isWordMode) return prev + res.label;
             return prev ? `${prev} ${res.label}` : res.label;
           });
+          if (autoSpeakRef.current) {
+            speakText(res.label);
+          }
           lastAppendedRef.current = {
             label: res.label,
             time: nowMs,
@@ -345,6 +376,8 @@ export default function TranslatorPage({ onViewAllHistory }) {
           });
           if (!isRunning) return;
 
+          setBackendError('');
+          setActualModelUsed(res.model_used || '');
           setHandDetected(res.hand_detected);
           setLatencyMs(res.inference_time_ms || 0);
           setFps(Math.min(30, Math.round(currentFps)));
@@ -364,6 +397,8 @@ export default function TranslatorPage({ onViewAllHistory }) {
           });
           if (!isRunning) return;
 
+          setBackendError('');
+          setActualModelUsed(wordRes.model_used || '');
           setHandDetected(wordRes.hand_detected);
           setLatencyMs(wordRes.inference_time_ms || 0);
           setFps(Math.min(30, Math.round(currentFps)));
@@ -380,7 +415,9 @@ export default function TranslatorPage({ onViewAllHistory }) {
           }
         }
       } catch {
-        // Abaikan kegagalan jaringan sesaat agar loop tetap berjalan
+        if (isRunning) {
+          setBackendError('Server backend tidak merespons. Pastikan FastAPI berjalan di port 8000.');
+        }
       } finally {
         inFlight = false;
       }
@@ -437,9 +474,28 @@ export default function TranslatorPage({ onViewAllHistory }) {
 
   const handleCopy = async () => {
     if (!translatedText) return;
-    await navigator.clipboard.writeText(translatedText);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1800);
+    try {
+      await navigator.clipboard.writeText(translatedText);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // Abaikan jika izin clipboard ditolak browser
+    }
+  };
+
+  const handleToggleSpeak = () => {
+    if (isSpeaking) {
+      stopSpeaking();
+      setIsSpeaking(false);
+      return;
+    }
+    if (!translatedText.trim()) return;
+    setIsSpeaking(true);
+    const started = speakText(translatedText, {
+      onEnd: () => setIsSpeaking(false),
+      onError: () => setIsSpeaking(false),
+    });
+    if (!started) setIsSpeaking(false);
   };
 
   return (
@@ -529,13 +585,13 @@ export default function TranslatorPage({ onViewAllHistory }) {
               ref={videoRef}
               playsInline
               muted
-              className="h-full w-full object-cover -scale-x-100"
+              className="h-full w-full object-contain -scale-x-100"
             />
             <canvas
               ref={overlayCanvasRef}
               width={640}
               height={480}
-              className="pointer-events-none absolute inset-0 h-full w-full"
+              className="pointer-events-none absolute inset-0 h-full w-full object-contain"
             />
 
             {/* Badge Status Kiri Atas */}
@@ -570,6 +626,19 @@ export default function TranslatorPage({ onViewAllHistory }) {
               </div>
             )}
           </div>
+
+          {/* Peringatan Koneksi Backend / Mode Heuristik */}
+          {backendError && (
+            <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700">
+              {backendError}
+            </div>
+          )}
+          {!backendError && actualModelUsed === 'heuristic' && (
+            <div className="rounded-xl border border-sky-200 bg-sky-50 px-4 py-2.5 text-xs text-sky-800">
+              <span className="font-semibold">Info:</span> Model ML terlatih belum tersedia di{' '}
+              <code>backend/models/</code>, sistem sementara menggunakan mode heuristik geometris.
+            </div>
+          )}
 
           {/* Banner Panduan Posisi Gestur */}
           <div className="flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50/80 px-4 py-3 text-xs text-amber-900">
@@ -722,9 +791,20 @@ export default function TranslatorPage({ onViewAllHistory }) {
 
           {/* Kartu 2: Teks Terjemahan */}
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-sm font-bold text-slate-800">Teks Terjemahan</h2>
               <div className="flex items-center gap-2">
+                {isSpeechSupported() && (
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:bg-slate-100">
+                    <input
+                      type="checkbox"
+                      checked={autoSpeak}
+                      onChange={(e) => setAutoSpeak(e.target.checked)}
+                      className="h-3 w-3 rounded border-slate-300 text-teal-700 focus:ring-teal-600"
+                    />
+                    Auto Suara
+                  </label>
+                )}
                 <button
                   type="button"
                   onClick={() => setTranslatedText((prev) => `${prev} `)}
@@ -744,7 +824,20 @@ export default function TranslatorPage({ onViewAllHistory }) {
               )}
             </div>
 
-            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
+              <button
+                type="button"
+                onClick={handleToggleSpeak}
+                disabled={!translatedText.trim() || !isSpeechSupported()}
+                className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition disabled:opacity-50 ${
+                  isSpeaking
+                    ? 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100'
+                    : 'border-indigo-200 bg-indigo-50 text-indigo-800 hover:bg-indigo-100'
+                }`}
+              >
+                {isSpeaking ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
+                {isSpeaking ? 'Hentikan' : 'Suarakan'}
+              </button>
               <button
                 type="button"
                 onClick={handleBackspace}
@@ -825,7 +918,9 @@ export default function TranslatorPage({ onViewAllHistory }) {
 
                     <button
                       type="button"
-                      onClick={() => navigator.clipboard.writeText(item.text)}
+                      onClick={() => {
+                        navigator.clipboard?.writeText(item.text).catch(() => {});
+                      }}
                       className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-200 hover:text-slate-700"
                       title="Salin"
                     >
