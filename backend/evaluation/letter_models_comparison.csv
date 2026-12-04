@@ -1,0 +1,3 @@
+Model,Accuracy,Precision,Recall,F1_Score,Avg_Latency_ms,Model_Size_MB
+Random Forest,0.8640,0.8670,0.8640,0.8628,34.364,4.722
+FFNN,0.9320,0.9344,0.9320,0.9318,0.157,0.072

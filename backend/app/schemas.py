@@ -26,7 +26,7 @@ class LetterPredictRequest(BaseModel):
         description="Opsional: Vektor 63 fitur landmark yang sudah dinormalisasi",
     )
     model_type: Literal["random_forest", "ffnn"] = Field(
-        "random_forest", description="Model klasifikasi abjad yang digunakan"
+        "ffnn", description="Model klasifikasi abjad yang digunakan"
     )
     threshold: float = Field(
         0.70, ge=0.0, le=1.0, description="Ambang kepercayaan (confidence threshold)"

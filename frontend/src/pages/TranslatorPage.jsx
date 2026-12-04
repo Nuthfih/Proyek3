@@ -11,8 +11,9 @@ import {
   BookmarkPlus,
   Volume2,
   VolumeX,
+  Zap,
 } from 'lucide-react';
-import { predictLetter, predictWord } from '../services/api';
+import { getPredictWebSocketUrl, predictLetter, predictWord } from '../services/api';
 import { addTranslationHistory, getTranslationHistory } from '../services/storage';
 import { isSpeechSupported, speakText, stopSpeaking } from '../services/speech';
 
@@ -26,32 +27,32 @@ const HAND_CONNECTIONS = [
 ];
 
 const SIBI_LETTER_GUIDE = [
-  { label: 'A', desc: 'Kepalan tangan, ibu jari menempel tegak di sisi telunjuk' },
-  { label: 'B', desc: 'Keempat jari lurus rapat ke atas, ibu jari ditekuk di telapak' },
-  { label: 'C', desc: 'Kelima jari melengkung membentuk huruf C' },
-  { label: 'D', desc: 'Telunjuk lurus ke atas, 3 jari lain menyentuh ibu jari' },
-  { label: 'E', desc: 'Kelima jari ditekuk merapat ke telapak tangan' },
-  { label: 'F', desc: 'Ujung telunjuk & ibu jari bertemu, 3 jari lain lurus ke atas' },
-  { label: 'G', desc: 'Telunjuk dan ibu jari lurus mengarah ke samping' },
-  { label: 'H', desc: 'Telunjuk dan jari tengah lurus rapat ke samping' },
-  { label: 'I', desc: 'Jari kelingking lurus ke atas, 4 jari lainnya mengepal' },
-  { label: 'J', desc: 'Jari kelingking mengayun membentuk lengkungan J' },
-  { label: 'K', desc: 'Telunjuk & tengah lurus terbuka, ibu jari di tengahnya' },
-  { label: 'L', desc: 'Telunjuk lurus ke atas & ibu jari ke samping (90°)' },
-  { label: 'M', desc: 'Ibu jari diselipkan di bawah 3 jari (telunjuk, tengah, manis)' },
-  { label: 'N', desc: 'Ibu jari diselipkan di bawah 2 jari (telunjuk & tengah)' },
-  { label: 'O', desc: 'Semua ujung jari bertemu ibu jari membentuk bulatan O' },
-  { label: 'P', desc: 'Seperti huruf K namun diarahkan condong ke bawah' },
-  { label: 'Q', desc: 'Telunjuk dan ibu jari mengarah ke bawah' },
-  { label: 'R', desc: 'Jari telunjuk dan jari tengah lurus menyilang' },
-  { label: 'S', desc: 'Kepalan rapat, ibu jari menyilang di depan jari-jari' },
-  { label: 'T', desc: 'Ibu jari diselipkan di antara telunjuk dan jari tengah' },
-  { label: 'U', desc: 'Jari telunjuk dan jari tengah lurus rapat ke atas' },
-  { label: 'V', desc: 'Jari telunjuk dan jari tengah lurus terbuka (V)' },
-  { label: 'W', desc: 'Tiga jari (telunjuk, tengah, manis) lurus terbuka (W)' },
-  { label: 'X', desc: 'Jari telunjuk ditekuk membentuk kait' },
-  { label: 'Y', desc: 'Ibu jari & kelingking terentang, 3 jari tengah ditekuk' },
-  { label: 'Z', desc: 'Jari telunjuk menggambar pola huruf Z di udara' },
+  { label: 'A', img: '/images/letters/A.png', desc: 'Kepalan tangan, ibu jari menempel tegak di sisi telunjuk' },
+  { label: 'B', img: '/images/letters/B.png', desc: 'Keempat jari lurus rapat ke atas, ibu jari ditekuk di telapak' },
+  { label: 'C', img: '/images/letters/C.png', desc: 'Kelima jari melengkung membentuk huruf C' },
+  { label: 'D', img: '/images/letters/D.png', desc: 'Telunjuk lurus ke atas, 3 jari lain menyentuh ibu jari' },
+  { label: 'E', img: '/images/letters/E.png', desc: 'Kelima jari ditekuk merapat ke telapak tangan' },
+  { label: 'F', img: '/images/letters/F.png', desc: 'Ujung telunjuk & ibu jari bertemu, 3 jari lain lurus ke atas' },
+  { label: 'G', img: '/images/letters/G.png', desc: 'Telunjuk dan ibu jari lurus mengarah ke samping' },
+  { label: 'H', img: '/images/letters/H.png', desc: 'Telunjuk dan jari tengah lurus rapat ke samping' },
+  { label: 'I', img: '/images/letters/I.png', desc: 'Jari kelingking lurus ke atas, 4 jari lainnya mengepal' },
+  { label: 'J', img: '/images/letters/J.png', desc: 'Jari kelingking mengayun membentuk lengkungan J' },
+  { label: 'K', img: '/images/letters/K.png', desc: 'Telunjuk & tengah lurus terbuka, ibu jari di tengahnya' },
+  { label: 'L', img: '/images/letters/L.png', desc: 'Telunjuk lurus ke atas & ibu jari ke samping (90°)' },
+  { label: 'M', img: '/images/letters/M.png', desc: 'Ibu jari diselipkan di bawah 3 jari (telunjuk, tengah, manis)' },
+  { label: 'N', img: '/images/letters/N.png', desc: 'Ibu jari diselipkan di bawah 2 jari (telunjuk & tengah)' },
+  { label: 'O', img: '/images/letters/O.png', desc: 'Semua ujung jari bertemu ibu jari membentuk bulatan O' },
+  { label: 'P', img: '/images/letters/P.png', desc: 'Seperti huruf K namun diarahkan condong ke bawah' },
+  { label: 'Q', img: '/images/letters/Q.png', desc: 'Telunjuk dan ibu jari mengarah ke bawah' },
+  { label: 'R', img: '/images/letters/R.png', desc: 'Jari telunjuk dan jari tengah lurus menyilang' },
+  { label: 'S', img: '/images/letters/S.png', desc: 'Kepalan rapat, ibu jari menyilang di depan jari-jari' },
+  { label: 'T', img: '/images/letters/T.png', desc: 'Ibu jari diselipkan di antara telunjuk dan jari tengah' },
+  { label: 'U', img: '/images/letters/U.png', desc: 'Jari telunjuk dan jari tengah lurus rapat ke atas' },
+  { label: 'V', img: '/images/letters/V.png', desc: 'Jari telunjuk dan jari tengah lurus terbuka (V)' },
+  { label: 'W', img: '/images/letters/W.png', desc: 'Tiga jari (telunjuk, tengah, manis) lurus terbuka (W)' },
+  { label: 'X', img: '/images/letters/X.png', desc: 'Jari telunjuk ditekuk membentuk kait' },
+  { label: 'Y', img: '/images/letters/Y.png', desc: 'Ibu jari & kelingking terentang, 3 jari tengah ditekuk' },
+  { label: 'Z', img: '/images/letters/Z.png', desc: 'Jari telunjuk menggambar pola huruf Z di udara' },
 ];
 
 const SIBI_WORD_GUIDE = [
@@ -71,7 +72,7 @@ export default function TranslatorPage({ onViewAllHistory }) {
   const captureCanvasRef = useRef(null);
 
   const [mode, setMode] = useState('letter'); // 'letter' | 'word'
-  const [modelType, setModelType] = useState('random_forest'); // 'random_forest' | 'ffnn'
+  const [modelType, setModelType] = useState('ffnn'); // 'ffnn' (terbaik: 93.2%) | 'random_forest'
   const [devices, setDevices] = useState([]);
   const [selectedDeviceId, setSelectedDeviceId] = useState('');
   const [cameraActive, setCameraActive] = useState(false);
@@ -86,7 +87,19 @@ export default function TranslatorPage({ onViewAllHistory }) {
   const [fps, setFps] = useState(0);
   const [statusMessage, setStatusMessage] = useState('');
   const [backendError, setBackendError] = useState('');
-  const [actualModelUsed, setActualModelUsed] = useState('');
+  const [connectionMode, setConnectionMode] = useState('connecting'); // 'websocket' | 'http' | 'connecting'
+  const [isTrainedModel, setIsTrainedModel] = useState(null);
+
+  // Indikator Visual Hold-Progress & Buffer Urutan
+  const [holdState, setHoldState] = useState({
+    status: 'idle', // 'idle' | 'buffering' | 'holding' | 'committed' | 'cooldown'
+    candidate: '',
+    count: 0,
+    target: 5,
+    bufferCount: 0,
+    bufferTarget: 10,
+    cooldownRemainingMs: 0,
+  });
 
   // Pengaturan Filter Anti-Spam (Kebutuhan F-07)
   const [confidenceThreshold, setConfidenceThreshold] = useState(0.75);
@@ -99,10 +112,17 @@ export default function TranslatorPage({ onViewAllHistory }) {
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [recentHistory, setRecentHistory] = useState(() => getTranslationHistory().slice(0, 3));
 
+  const wsRef = useRef(null);
+  const wsConnectedRef = useRef(false);
   const wordBufferRef = useRef([]);
   const stabilityBufferRef = useRef([]);
   const noHandFramesRef = useRef(0);
   const lastAppendedRef = useRef({ label: '', time: 0, handReset: true });
+  const lastCommitFlashRef = useRef({ label: '', time: 0 });
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+  const modelTypeRef = useRef(modelType);
+  modelTypeRef.current = modelType;
   const showLandmarksRef = useRef(showLandmarks);
   showLandmarksRef.current = showLandmarks;
   const thresholdRef = useRef(confidenceThreshold);
@@ -247,172 +267,304 @@ export default function TranslatorPage({ onViewAllHistory }) {
     });
   };
 
-  // Loop inferensi real-time (~10-12 FPS sesuai kriteria keberhasilan proposal)
+  // Loop inferensi real-time berbasis WebSocket (/ws/predict) dengan HTTP fallback otomatis
   useEffect(() => {
-    if (!cameraActive) return;
+    if (!cameraActive) {
+      setConnectionMode('connecting');
+      return;
+    }
 
     let isRunning = true;
     let inFlight = false;
+    let smoothedFps = 0;
     let lastFrameTime = performance.now();
+    let loopTimer = null;
+    let reconnectTimer = null;
 
-    const interval = setInterval(async () => {
-      if (!isRunning || inFlight || !videoRef.current) return;
-      const video = videoRef.current;
-      if (video.readyState < 2) return;
+    const resetHoldUI = (isWordMode) => {
+      setHoldState({
+        status: 'idle',
+        candidate: '',
+        count: 0,
+        target: wsConnectedRef.current ? (isWordMode ? 4 : 5) : 3,
+        bufferCount: 0,
+        bufferTarget: isWordMode ? 10 : 1,
+        cooldownRemainingMs: 0,
+      });
+    };
 
-      inFlight = true;
+    const handleNoHandDetected = (isWordMode) => {
+      noHandFramesRef.current += 1;
+      if (noHandFramesRef.current >= 2) {
+        wordBufferRef.current = [];
+        stabilityBufferRef.current = [];
+        lastAppendedRef.current.handReset = true;
+        setDetectedLabel('-');
+        setConfidence(0);
+        setStatusMessage('');
+        resetHoldUI(isWordMode);
+      }
+    };
+
+    const processPredictionResponse = (res, isWordMode) => {
       const tNow = performance.now();
-      const currentFps = 1000 / Math.max(tNow - lastFrameTime, 1);
+      const instFps = 1000 / Math.max(tNow - lastFrameTime, 1);
       lastFrameTime = tNow;
+      smoothedFps = smoothedFps === 0 ? instFps : smoothedFps * 0.7 + instFps * 0.3;
 
-      try {
-        const capW = 480;
-        const vidW = video.videoWidth || 640;
-        const vidH = video.videoHeight || 480;
-        const capH = Math.max(1, Math.round((capW * vidH) / vidW));
+      setHandDetected(Boolean(res.hand_detected));
+      setLatencyMs(res.inference_time_ms || 0);
+      setFps(Math.min(30, Math.round(smoothedFps)));
+      if (typeof res.is_trained_model === 'boolean') {
+        setIsTrainedModel(res.is_trained_model);
+      }
+      drawLandmarksOnCanvas(res.landmarks);
 
-        const capCanvas = captureCanvasRef.current;
-        capCanvas.width = capW;
-        capCanvas.height = capH;
-        if (overlayCanvasRef.current) {
-          if (overlayCanvasRef.current.width !== vidW) overlayCanvasRef.current.width = vidW;
-          if (overlayCanvasRef.current.height !== vidH) overlayCanvasRef.current.height = vidH;
+      const holdTarget = wsConnectedRef.current ? (isWordMode ? 4 : 5) : 3;
+      const bufTarget = res.buffer_target || (isWordMode ? 10 : 1);
+      const bufCount =
+        typeof res.buffer_count === 'number'
+          ? res.buffer_count
+          : wordBufferRef.current.length;
+
+      if (!res.hand_detected) {
+        handleNoHandDetected(isWordMode);
+        return;
+      }
+
+      noHandFramesRef.current = 0;
+
+      // Tahap pengumpulan urutan gerakan pada Mode Kata Dasar
+      if (isWordMode && !res.label && bufCount < bufTarget) {
+        stabilityBufferRef.current = [];
+        setConfidence(0);
+        setStatusMessage(res.message || `Mengumpulkan gerakan (${bufCount}/${bufTarget})...`);
+        setHoldState({
+          status: 'buffering',
+          candidate: '',
+          count: 0,
+          target: holdTarget,
+          bufferCount: bufCount,
+          bufferTarget: bufTarget,
+          cooldownRemainingMs: 0,
+        });
+        return;
+      }
+
+      // Gestur belum jelas / di bawah ambang kepercayaan
+      if (!res.label) {
+        stabilityBufferRef.current = [];
+        setConfidence(Math.round((res.confidence || 0) * 100));
+        setStatusMessage(res.message || 'Gestur belum jelas');
+        setHoldState({
+          status: 'idle',
+          candidate: '',
+          count: 0,
+          target: holdTarget,
+          bufferCount: bufCount,
+          bufferTarget: bufTarget,
+          cooldownRemainingMs: 0,
+        });
+        return;
+      }
+
+      setStatusMessage('');
+      const nowMs = Date.now();
+
+      // Tampilkan flash konfirmasi "Masuk ke teks!" selama 750ms setelah dikunci
+      if (
+        lastCommitFlashRef.current.label &&
+        nowMs - lastCommitFlashRef.current.time < 750
+      ) {
+        setHoldState({
+          status: 'committed',
+          candidate: lastCommitFlashRef.current.label,
+          count: holdTarget,
+          target: holdTarget,
+          bufferCount: bufCount,
+          bufferTarget: bufTarget,
+          cooldownRemainingMs: 0,
+        });
+        return;
+      }
+
+      // Cek apakah masih dalam masa jeda anti-spam
+      const elapsed = nowMs - lastAppendedRef.current.time;
+      const isSameLabel = lastAppendedRef.current.label === res.label;
+      let requiredGap = isWordMode
+        ? cooldownRef.current
+        : Math.min(cooldownRef.current, 1400);
+
+      if (isSameLabel && !lastAppendedRef.current.handReset) {
+        requiredGap = isWordMode
+          ? Math.max(4000, cooldownRef.current * 2)
+          : Math.max(2200, cooldownRef.current * 1.2);
+      }
+
+      if (lastAppendedRef.current.time > 0 && elapsed < requiredGap) {
+        stabilityBufferRef.current = [];
+        setDetectedLabel(res.label);
+        setConfidence(Math.round((res.confidence || 0) * 100));
+        setHoldState({
+          status: 'cooldown',
+          candidate: res.label,
+          count: 0,
+          target: holdTarget,
+          bufferCount: bufCount,
+          bufferTarget: bufTarget,
+          cooldownRemainingMs: requiredGap - elapsed,
+        });
+        return;
+      }
+
+      // Akumulasi streak penahanan gestur (Hold-Progress)
+      if (stabilityBufferRef.current[0] === res.label) {
+        stabilityBufferRef.current.push(res.label);
+      } else {
+        stabilityBufferRef.current = [res.label];
+      }
+
+      const streak = stabilityBufferRef.current.length;
+      if (streak >= 2) {
+        setDetectedLabel(res.label);
+        setConfidence(Math.round((res.confidence || 0) * 100));
+      }
+
+      if (streak < holdTarget) {
+        setHoldState({
+          status: 'holding',
+          candidate: res.label,
+          count: streak,
+          target: holdTarget,
+          bufferCount: bufCount,
+          bufferTarget: bufTarget,
+          cooldownRemainingMs: 0,
+        });
+        return;
+      }
+
+      // Hold selesai (100%) -> Kunci & tambahkan ke Teks Terjemahan
+      setDetectedLabel(res.label);
+      setConfidence(Math.round((res.confidence || 0) * 100));
+      setTranslatedText((prev) => {
+        if (!isWordMode) return prev + res.label;
+        return prev ? `${prev} ${res.label}` : res.label;
+      });
+      if (autoSpeakRef.current) {
+        speakText(res.label);
+      }
+      lastAppendedRef.current = {
+        label: res.label,
+        time: nowMs,
+        handReset: false,
+      };
+      lastCommitFlashRef.current = { label: res.label, time: nowMs };
+      stabilityBufferRef.current = [];
+      setHoldState({
+        status: 'committed',
+        candidate: res.label,
+        count: holdTarget,
+        target: holdTarget,
+        bufferCount: bufCount,
+        bufferTarget: bufTarget,
+        cooldownRemainingMs: 0,
+      });
+    };
+
+    const captureFrameBase64 = () => {
+      const video = videoRef.current;
+      const capCanvas = captureCanvasRef.current;
+      if (!video || !capCanvas || video.readyState < 2) return null;
+      const capW = 480;
+      const vidW = video.videoWidth || 640;
+      const vidH = video.videoHeight || 480;
+      const capH = Math.max(1, Math.round((capW * vidH) / vidW));
+      capCanvas.width = capW;
+      capCanvas.height = capH;
+      if (overlayCanvasRef.current) {
+        if (overlayCanvasRef.current.width !== vidW) overlayCanvasRef.current.width = vidW;
+        if (overlayCanvasRef.current.height !== vidH) overlayCanvasRef.current.height = vidH;
+      }
+      const capCtx = capCanvas.getContext('2d');
+      capCtx.save();
+      capCtx.scale(-1, 1);
+      capCtx.drawImage(video, -capW, 0, capW, capH);
+      capCtx.restore();
+      return capCanvas.toDataURL('image/jpeg', 0.78);
+    };
+
+    const scheduleNext = (delayMs) => {
+      if (!isRunning) return;
+      clearTimeout(loopTimer);
+      loopTimer = setTimeout(sendFrame, delayMs);
+    };
+
+    const sendFrame = async () => {
+      if (!isRunning || inFlight) return;
+      const imageBase64 = captureFrameBase64();
+      if (!imageBase64) {
+        scheduleNext(80);
+        return;
+      }
+
+      const currentMode = modeRef.current;
+      const currentModelType = modelTypeRef.current;
+      const activeThreshold = thresholdRef.current;
+
+      // Jalur utama: WebSocket berlatensi rendah
+      if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+        inFlight = true;
+        try {
+          wsRef.current.send(
+            JSON.stringify({
+              image_base64: imageBase64,
+              mode: currentMode,
+              model_type: currentModelType,
+              threshold: activeThreshold,
+            })
+          );
+        } catch {
+          inFlight = false;
+          scheduleNext(100);
         }
+        return;
+      }
 
-        const capCtx = capCanvas.getContext('2d');
-        // Flip horizontal agar natural seperti cermin
-        capCtx.save();
-        capCtx.scale(-1, 1);
-        capCtx.drawImage(video, -capW, 0, capW, capH);
-        capCtx.restore();
-
-        const imageBase64 = capCanvas.toDataURL('image/jpeg', 0.80);
-
-        const activeThreshold = thresholdRef.current;
-
-        const handleNoHandDetected = () => {
-          noHandFramesRef.current += 1;
-          if (noHandFramesRef.current >= 2) {
-            wordBufferRef.current = [];
-            stabilityBufferRef.current = [];
-            lastAppendedRef.current.handReset = true;
-            setDetectedLabel('-');
-            setConfidence(0);
-            setStatusMessage('');
-          }
-        };
-
-        const handleStablePrediction = (res, isWordMode) => {
-          noHandFramesRef.current = 0;
-
-          if (!res.label) {
-            stabilityBufferRef.current.push(null);
-            if (stabilityBufferRef.current.length > 4) {
-              stabilityBufferRef.current.shift();
-            }
-            setConfidence(Math.round((res.confidence || 0) * 100));
-            setStatusMessage(res.message || '');
-            return;
-          }
-
-          setStatusMessage('');
-          stabilityBufferRef.current.push(res.label);
-          if (stabilityBufferRef.current.length > 4) {
-            stabilityBufferRef.current.shift();
-          }
-
-          // Tampilkan ke kartu hasil hanya jika minimal 2 frame berurutan sepakat (anti-kedip)
-          const lastTwoMatch =
-            stabilityBufferRef.current.length >= 2 &&
-            stabilityBufferRef.current.slice(-2).every((v) => v === res.label);
-          if (lastTwoMatch) {
-            setDetectedLabel(res.label);
-            setConfidence(Math.round((res.confidence || 0) * 100));
-          }
-
-          // Masukkan ke teks terjemahan hanya jika stabil selama 3 frame berurutan
-          const lastThreeMatch =
-            stabilityBufferRef.current.length >= 3 &&
-            stabilityBufferRef.current.slice(-3).every((v) => v === res.label);
-
-          if (!lastThreeMatch) return;
-
-          const nowMs = Date.now();
-          const elapsed = nowMs - lastAppendedRef.current.time;
-          const isSameLabel = lastAppendedRef.current.label === res.label;
-          const minGlobalGap = isWordMode
-            ? cooldownRef.current
-            : Math.min(cooldownRef.current, 1400);
-
-          if (elapsed < minGlobalGap) return;
-
-          // Untuk kata dasar yang sama persis, wajib turunkan tangan / jeda lebih lama agar tidak spam "HALO HALO"
-          if (isSameLabel && !lastAppendedRef.current.handReset) {
-            const repeatWait = isWordMode
-              ? Math.max(4000, cooldownRef.current * 2)
-              : Math.max(2200, cooldownRef.current * 1.2);
-            if (elapsed < repeatWait) return;
-          }
-
-          setTranslatedText((prev) => {
-            if (!isWordMode) return prev + res.label;
-            return prev ? `${prev} ${res.label}` : res.label;
-          });
-          if (autoSpeakRef.current) {
-            speakText(res.label);
-          }
-          lastAppendedRef.current = {
-            label: res.label,
-            time: nowMs,
-            handReset: false,
-          };
-        };
-
-        if (mode === 'letter') {
+      // Jalur cadangan: HTTP REST API bila WebSocket belum tersambung
+      inFlight = true;
+      try {
+        if (currentMode === 'letter') {
           const res = await predictLetter({
             imageBase64,
-            modelType,
+            modelType: currentModelType,
             threshold: activeThreshold,
           });
-          if (!isRunning) return;
-
-          setBackendError('');
-          setActualModelUsed(res.model_used || '');
-          setHandDetected(res.hand_detected);
-          setLatencyMs(res.inference_time_ms || 0);
-          setFps(Math.min(30, Math.round(currentFps)));
-          drawLandmarksOnCanvas(res.landmarks);
-
-          if (res.hand_detected) {
-            handleStablePrediction(res, false);
-          } else {
-            handleNoHandDetected();
+          if (isRunning) {
+            setBackendError('');
+            processPredictionResponse(res, false);
           }
         } else {
-          // Mode Kata Dasar: kirim citra terbaru + riwayat sequence sekaligus dalam 1 request
           const wordRes = await predictWord({
             imageBase64,
             sequenceFeatures: wordBufferRef.current.slice(-29),
             threshold: activeThreshold,
           });
           if (!isRunning) return;
-
           setBackendError('');
-          setActualModelUsed(wordRes.model_used || '');
-          setHandDetected(wordRes.hand_detected);
-          setLatencyMs(wordRes.inference_time_ms || 0);
-          setFps(Math.min(30, Math.round(currentFps)));
-          drawLandmarksOnCanvas(wordRes.landmarks);
-
           if (wordRes.hand_detected && wordRes.normalized_features?.length === 63) {
             wordBufferRef.current.push(wordRes.normalized_features);
             if (wordBufferRef.current.length > 30) {
               wordBufferRef.current.shift();
             }
-            handleStablePrediction(wordRes, true);
-          } else {
-            handleNoHandDetected();
           }
+          processPredictionResponse(
+            {
+              ...wordRes,
+              buffer_count: wordBufferRef.current.length,
+              buffer_target: 10,
+            },
+            true
+          );
         }
       } catch {
         if (isRunning) {
@@ -420,14 +572,77 @@ export default function TranslatorPage({ onViewAllHistory }) {
         }
       } finally {
         inFlight = false;
+        scheduleNext(110);
       }
-    }, 110);
+    };
+
+    const connectWebSocket = () => {
+      if (!isRunning) return;
+      try {
+        const ws = new WebSocket(getPredictWebSocketUrl());
+        wsRef.current = ws;
+
+        ws.onopen = () => {
+          if (!isRunning) {
+            ws.close();
+            return;
+          }
+          wsConnectedRef.current = true;
+          setConnectionMode('websocket');
+          inFlight = false;
+          scheduleNext(15);
+        };
+
+        ws.onmessage = (event) => {
+          if (!isRunning) return;
+          try {
+            const res = JSON.parse(event.data);
+            if (res.reset_ack) return;
+            inFlight = false;
+            processPredictionResponse(res, modeRef.current === 'word');
+            scheduleNext(25);
+          } catch {
+            inFlight = false;
+            scheduleNext(40);
+          }
+        };
+
+        ws.onerror = () => {
+          wsConnectedRef.current = false;
+        };
+
+        ws.onclose = () => {
+          wsConnectedRef.current = false;
+          inFlight = false;
+          if (!isRunning) return;
+          setConnectionMode('http');
+          scheduleNext(110);
+          clearTimeout(reconnectTimer);
+          reconnectTimer = setTimeout(connectWebSocket, 3000);
+        };
+      } catch {
+        setConnectionMode('http');
+        scheduleNext(110);
+      }
+    };
+
+    connectWebSocket();
 
     return () => {
       isRunning = false;
-      clearInterval(interval);
+      wsConnectedRef.current = false;
+      clearTimeout(loopTimer);
+      clearTimeout(reconnectTimer);
+      if (wsRef.current) {
+        try {
+          wsRef.current.close();
+        } catch {
+          // ignore
+        }
+        wsRef.current = null;
+      }
     };
-  }, [cameraActive, mode, modelType]);
+  }, [cameraActive]);
 
   const handleBackspace = () => {
     setTranslatedText((prev) => {
@@ -450,6 +665,16 @@ export default function TranslatorPage({ onViewAllHistory }) {
     setRecentHistory(updated.slice(0, 3));
   };
 
+  const sendServerBufferReset = () => {
+    if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+      try {
+        wsRef.current.send(JSON.stringify({ reset_buffer: true }));
+      } catch {
+        // ignore
+      }
+    }
+  };
+
   const handleReset = () => {
     if (translatedText.trim()) {
       handleSaveToHistory();
@@ -457,8 +682,20 @@ export default function TranslatorPage({ onViewAllHistory }) {
     setTranslatedText('');
     setDetectedLabel('-');
     setConfidence(0);
+    setStatusMessage('');
     wordBufferRef.current = [];
     stabilityBufferRef.current = [];
+    lastAppendedRef.current = { label: '', time: 0, handReset: true };
+    lastCommitFlashRef.current = { label: '', time: 0 };
+    setHoldState((prev) => ({
+      ...prev,
+      status: 'idle',
+      candidate: '',
+      count: 0,
+      bufferCount: 0,
+      cooldownRemainingMs: 0,
+    }));
+    sendServerBufferReset();
   };
 
   const switchMode = (newMode) => {
@@ -467,9 +704,20 @@ export default function TranslatorPage({ onViewAllHistory }) {
     stabilityBufferRef.current = [];
     noHandFramesRef.current = 0;
     lastAppendedRef.current = { label: '', time: 0, handReset: true };
+    lastCommitFlashRef.current = { label: '', time: 0 };
     setDetectedLabel('-');
     setConfidence(0);
     setStatusMessage('');
+    setHoldState({
+      status: 'idle',
+      candidate: '',
+      count: 0,
+      target: wsConnectedRef.current ? (newMode === 'word' ? 4 : 5) : 3,
+      bufferCount: 0,
+      bufferTarget: newMode === 'word' ? 10 : 1,
+      cooldownRemainingMs: 0,
+    });
+    sendServerBufferReset();
   };
 
   const handleCopy = async () => {
@@ -608,16 +856,83 @@ export default function TranslatorPage({ onViewAllHistory }) {
               </span>
             </div>
 
-            {/* Badge FPS & Latensi Kanan Atas (Uji T-09) */}
+            {/* Badge FPS, Latensi, & Koneksi WebSocket Kanan Atas (Uji T-09) */}
             {cameraActive && (
-              <div className="absolute right-3 top-3 rounded-full bg-slate-900/80 px-3 py-1 text-[11px] font-mono text-emerald-300 backdrop-blur">
-                {fps} FPS • {latencyMs} ms
+              <div className="absolute right-3 top-3 flex items-center gap-1.5">
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold backdrop-blur ${
+                    connectionMode === 'websocket'
+                      ? 'bg-emerald-950/80 text-emerald-300 border border-emerald-500/30'
+                      : 'bg-amber-950/80 text-amber-300 border border-amber-500/30'
+                  }`}
+                >
+                  <Zap className="h-3 w-3" />
+                  {connectionMode === 'websocket' ? 'WS' : 'HTTP'}
+                </span>
+                <span className="rounded-full bg-slate-900/80 px-3 py-1 text-[11px] font-mono text-emerald-300 backdrop-blur">
+                  {fps} FPS • {latencyMs} ms
+                </span>
               </div>
             )}
 
-            {/* Badge Bawah Video */}
-            <div className="absolute bottom-3 left-3 rounded-lg bg-slate-900/80 px-3 py-1 text-xs text-slate-200 backdrop-blur">
-              Isyarat Terakhir: <span className="font-bold text-emerald-300">{detectedLabel}</span>
+            {/* Badge Bawah Video + Mini Hold-Progress Bar */}
+            <div className="absolute bottom-3 left-3 right-3 flex items-end justify-between gap-3">
+              <div className="min-w-[180px] rounded-xl bg-slate-900/85 px-3 py-2 text-xs text-slate-200 backdrop-blur">
+                <div className="flex items-center justify-between gap-3">
+                  <span>
+                    Isyarat:{' '}
+                    <span className="font-bold text-emerald-300">
+                      {holdState.candidate || detectedLabel}
+                    </span>
+                  </span>
+                  {holdState.status === 'holding' && (
+                    <span className="font-mono text-[11px] text-teal-300">
+                      {holdState.count}/{holdState.target}
+                    </span>
+                  )}
+                  {holdState.status === 'buffering' && (
+                    <span className="font-mono text-[11px] text-amber-300">
+                      {holdState.bufferCount}/{holdState.bufferTarget}
+                    </span>
+                  )}
+                  {holdState.status === 'committed' && (
+                    <span className="font-bold text-[11px] text-emerald-400">✓ Masuk!</span>
+                  )}
+                  {holdState.status === 'cooldown' && (
+                    <span className="font-mono text-[11px] text-slate-400">
+                      Jeda {(holdState.cooldownRemainingMs / 1000).toFixed(1)}s
+                    </span>
+                  )}
+                </div>
+
+                {/* Mini Bar Progres Tahan di HUD Kamera */}
+                <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-700/80">
+                  <div
+                    className={`h-full rounded-full transition-all duration-150 ${
+                      holdState.status === 'committed'
+                        ? 'bg-emerald-400'
+                        : holdState.status === 'buffering'
+                        ? 'bg-amber-400'
+                        : holdState.status === 'holding'
+                        ? 'bg-teal-400'
+                        : 'bg-slate-600'
+                    }`}
+                    style={{
+                      width: `${
+                        holdState.status === 'committed'
+                          ? 100
+                          : holdState.status === 'holding'
+                          ? Math.round((holdState.count / Math.max(holdState.target, 1)) * 100)
+                          : holdState.status === 'buffering'
+                          ? Math.round(
+                              (holdState.bufferCount / Math.max(holdState.bufferTarget, 1)) * 100
+                            )
+                          : 0
+                      }%`,
+                    }}
+                  />
+                </div>
+              </div>
             </div>
 
             {cameraError && !cameraActive && (
@@ -633,7 +948,7 @@ export default function TranslatorPage({ onViewAllHistory }) {
               {backendError}
             </div>
           )}
-          {!backendError && actualModelUsed === 'heuristic' && (
+          {!backendError && isTrainedModel === false && (
             <div className="rounded-xl border border-sky-200 bg-sky-50 px-4 py-2.5 text-xs text-sky-800">
               <span className="font-semibold">Info:</span> Model ML terlatih belum tersedia di{' '}
               <code>backend/models/</code>, sistem sementara menggunakan mode heuristik geometris.
@@ -740,9 +1055,24 @@ export default function TranslatorPage({ onViewAllHistory }) {
             </div>
 
             <div className="mt-4 flex items-center gap-4 rounded-xl border border-slate-100 bg-slate-50 p-4">
-              <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-teal-700 text-2xl font-extrabold text-white shadow-sm">
-                {detectedLabel.slice(0, 2)}
-              </div>
+              {mode === 'letter' &&
+              detectedLabel !== '-' &&
+              SIBI_LETTER_GUIDE.some((g) => g.label === detectedLabel) ? (
+                <div className="relative flex h-16 w-16 shrink-0 items-center justify-center rounded-xl border border-teal-200 bg-white p-1 shadow-sm">
+                  <img
+                    src={`/images/letters/${detectedLabel}.png`}
+                    alt={`Huruf ${detectedLabel}`}
+                    className="h-full w-full object-contain"
+                  />
+                  <span className="absolute -bottom-1.5 -right-1.5 flex h-6 w-6 items-center justify-center rounded-md bg-teal-700 text-[11px] font-extrabold text-white shadow">
+                    {detectedLabel}
+                  </span>
+                </div>
+              ) : (
+                <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-teal-700 text-2xl font-extrabold text-white shadow-sm">
+                  {detectedLabel.slice(0, 2)}
+                </div>
+              )}
               <div className="min-w-0 flex-1">
                 <div className="truncate text-base font-bold text-slate-900">
                   {detectedLabel === '-'
@@ -762,10 +1092,21 @@ export default function TranslatorPage({ onViewAllHistory }) {
                         : SIBI_WORD_GUIDE.find((g) => g.label === detectedLabel)?.desc) ||
                       'Gestur SIBI terdeteksi'}
                 </div>
-                <div className="mt-1.5 flex items-center gap-1.5">
+                <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                   <span className="rounded bg-teal-100 px-2 py-0.5 text-[10px] font-semibold text-teal-800">
                     {mode === 'letter' ? 'Abjad Tunggal' : 'Kata Dasar'}
                   </span>
+                  {isTrainedModel !== null && (
+                    <span
+                      className={`rounded px-2 py-0.5 text-[10px] font-semibold ${
+                        isTrainedModel
+                          ? 'bg-indigo-100 text-indigo-800'
+                          : 'bg-amber-100 text-amber-800'
+                      }`}
+                    >
+                      {isTrainedModel ? 'Model ML Terlatih' : 'Mode Demo (Heuristik)'}
+                    </span>
+                  )}
                   {detectedLabel !== '-' && (
                     <span className="rounded bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">
                       • Status Valid
@@ -775,16 +1116,90 @@ export default function TranslatorPage({ onViewAllHistory }) {
               </div>
             </div>
 
-            <div className="mt-4">
-              <div className="mb-1 flex items-center justify-between text-xs">
-                <span className="font-medium text-slate-600">Tingkat kepercayaan</span>
-                <span className="font-bold text-teal-800">{confidence}%</span>
+            <div className="mt-4 space-y-3">
+              {/* Bar Tingkat Kepercayaan */}
+              <div>
+                <div className="mb-1 flex items-center justify-between text-xs">
+                  <span className="font-medium text-slate-600">Tingkat kepercayaan</span>
+                  <span className="font-bold text-teal-800">{confidence}%</span>
+                </div>
+                <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
+                  <div
+                    className="h-full rounded-full bg-teal-600 transition-all duration-200"
+                    style={{ width: `${Math.min(100, Math.max(0, confidence))}%` }}
+                  />
+                </div>
               </div>
-              <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
-                <div
-                  className="h-full rounded-full bg-teal-600 transition-all duration-200"
-                  style={{ width: `${Math.min(100, Math.max(0, confidence))}%` }}
-                />
+
+              {/* Indikator Visual Hold-Progress (Kunci Gestur ke Teks) */}
+              <div className="rounded-xl border border-slate-100 bg-slate-50 p-3">
+                <div className="mb-1.5 flex items-center justify-between text-xs">
+                  <span className="font-semibold text-slate-700">
+                    {holdState.status === 'committed'
+                      ? `✓ "${holdState.candidate}" masuk ke teks!`
+                      : holdState.status === 'holding'
+                      ? `Tahan gestur "${holdState.candidate}"...`
+                      : holdState.status === 'buffering'
+                      ? 'Mengumpulkan urutan gerakan...'
+                      : holdState.status === 'cooldown'
+                      ? 'Jeda anti-spam sebelum isyarat berikutnya'
+                      : 'Progres Kunci Gestur (Hold)'}
+                  </span>
+                  <span
+                    className={`font-mono text-[11px] font-bold ${
+                      holdState.status === 'committed'
+                        ? 'text-emerald-600'
+                        : holdState.status === 'holding'
+                        ? 'text-teal-700'
+                        : holdState.status === 'buffering'
+                        ? 'text-amber-700'
+                        : 'text-slate-400'
+                    }`}
+                  >
+                    {holdState.status === 'committed'
+                      ? '100%'
+                      : holdState.status === 'holding'
+                      ? `${holdState.count}/${holdState.target}`
+                      : holdState.status === 'buffering'
+                      ? `${holdState.bufferCount}/${holdState.bufferTarget}`
+                      : holdState.status === 'cooldown'
+                      ? `${(holdState.cooldownRemainingMs / 1000).toFixed(1)} dtk`
+                      : 'Siap'}
+                  </span>
+                </div>
+                <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200">
+                  <div
+                    className={`h-full rounded-full transition-all duration-150 ${
+                      holdState.status === 'committed'
+                        ? 'bg-emerald-500'
+                        : holdState.status === 'holding'
+                        ? 'bg-teal-600'
+                        : holdState.status === 'buffering'
+                        ? 'bg-amber-500'
+                        : holdState.status === 'cooldown'
+                        ? 'bg-slate-400'
+                        : 'bg-slate-300'
+                    }`}
+                    style={{
+                      width: `${
+                        holdState.status === 'committed'
+                          ? 100
+                          : holdState.status === 'holding'
+                          ? Math.round((holdState.count / Math.max(holdState.target, 1)) * 100)
+                          : holdState.status === 'buffering'
+                          ? Math.round(
+                              (holdState.bufferCount / Math.max(holdState.bufferTarget, 1)) * 100
+                            )
+                          : holdState.status === 'cooldown'
+                          ? Math.min(
+                              100,
+                              Math.round((holdState.cooldownRemainingMs / Math.max(cooldownMs, 1)) * 100)
+                            )
+                          : 0
+                      }%`,
+                    }}
+                  />
+                </div>
               </div>
             </div>
           </div>
@@ -983,26 +1398,38 @@ export default function TranslatorPage({ onViewAllHistory }) {
             return (
               <div
                 key={g.label}
-                className={`flex items-start gap-2.5 rounded-xl border p-3 transition ${
+                className={`flex flex-col rounded-xl border p-3 transition ${
                   isDetected
                     ? 'border-teal-600 bg-teal-50 ring-2 ring-teal-500/30'
                     : 'border-slate-200 bg-slate-50/70 hover:bg-slate-100/80'
                 }`}
               >
-                <span
-                  className={`flex h-8 min-w-[32px] shrink-0 items-center justify-center rounded-lg px-2 text-xs font-extrabold ${
-                    isDetected
-                      ? 'bg-teal-700 text-white'
-                      : 'bg-white text-teal-800 border border-slate-200'
-                  }`}
-                >
-                  {g.label}
-                </span>
-                <div className="min-w-0">
-                  <div className="text-xs font-bold text-slate-900">
-                    {mode === 'letter' ? `Huruf ${g.label}` : g.label}
+                {g.img && (
+                  <div className="mb-2.5 flex h-24 w-full items-center justify-center rounded-lg border border-slate-200/80 bg-white p-1.5">
+                    <img
+                      src={g.img}
+                      alt={`Isyarat SIBI Huruf ${g.label}`}
+                      loading="lazy"
+                      className="h-full w-auto object-contain"
+                    />
                   </div>
-                  <p className="mt-0.5 text-[11px] leading-snug text-slate-600">{g.desc}</p>
+                )}
+                <div className="flex items-start gap-2.5">
+                  <span
+                    className={`flex h-7 min-w-[28px] shrink-0 items-center justify-center rounded-lg px-1.5 text-xs font-extrabold ${
+                      isDetected
+                        ? 'bg-teal-700 text-white'
+                        : 'bg-white text-teal-800 border border-slate-200'
+                    }`}
+                  >
+                    {g.label}
+                  </span>
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-slate-900">
+                      {mode === 'letter' ? `Huruf ${g.label}` : g.label}
+                    </div>
+                    <p className="mt-0.5 text-[11px] leading-snug text-slate-600">{g.desc}</p>
+                  </div>
                 </div>
               </div>
             );
