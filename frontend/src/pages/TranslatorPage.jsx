@@ -754,29 +754,29 @@ export default function TranslatorPage({ onViewAllHistory }) {
         {/* ================= KOLOM KIRI: KAMERA & KONTROL (Gambar 3.6) ================= */}
         <div className="space-y-4 lg:col-span-7">
           {/* Baris Pilihan Mode, Kamera, Model, dan Status */}
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
-            <div className="inline-flex rounded-lg bg-slate-100 p-1">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-3xl border border-slate-200 bg-white p-3.5 shadow-sm">
+            <div className="inline-flex rounded-full bg-slate-100 p-1">
               <button
                 type="button"
                 onClick={() => switchMode('letter')}
-                className={`rounded-md px-3 py-1.5 text-xs font-bold transition ${
+                className={`rounded-full px-4 py-1.5 text-xs font-bold transition ${
                   mode === 'letter'
                     ? 'bg-teal-700 text-white shadow-sm'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                A Abjad
+                Abjad
               </button>
               <button
                 type="button"
                 onClick={() => switchMode('word')}
-                className={`rounded-md px-3 py-1.5 text-xs font-bold transition ${
+                className={`rounded-full px-4 py-1.5 text-xs font-bold transition ${
                   mode === 'word'
                     ? 'bg-teal-700 text-white shadow-sm'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                ✋ Kata Dasar
+                Kata Dasar
               </button>
             </div>
 
@@ -784,13 +784,13 @@ export default function TranslatorPage({ onViewAllHistory }) {
               <select
                 value={modelType}
                 onChange={(e) => setModelType(e.target.value)}
-                className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700"
+                className="rounded-full border border-slate-200 bg-slate-50 px-3.5 py-1.5 text-xs font-semibold text-slate-700"
               >
                 <option value="random_forest">Model: Random Forest</option>
                 <option value="ffnn">Model: FFNN</option>
               </select>
             ) : (
-              <span className="rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1.5 text-xs font-medium text-teal-800">
+              <span className="rounded-full border border-teal-200 bg-teal-50 px-3.5 py-1.5 text-xs font-semibold text-teal-800">
                 Model: LSTM (30 Bingkai)
               </span>
             )}
@@ -801,7 +801,7 @@ export default function TranslatorPage({ onViewAllHistory }) {
                 setSelectedDeviceId(e.target.value);
                 startCamera(e.target.value);
               }}
-              className="max-w-[180px] truncate rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-700"
+              className="max-w-[180px] truncate rounded-full border border-slate-200 bg-slate-50 px-3.5 py-1.5 text-xs font-medium text-slate-700"
             >
               {devices.length === 0 && <option value="">Kamera Web Default</option>}
               {devices.map((d, i) => (
@@ -812,7 +812,7 @@ export default function TranslatorPage({ onViewAllHistory }) {
             </select>
 
             <span
-              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${
                 cameraActive
                   ? 'bg-emerald-50 text-emerald-700'
                   : 'bg-slate-100 text-slate-600'
@@ -827,8 +827,8 @@ export default function TranslatorPage({ onViewAllHistory }) {
             </span>
           </div>
 
-          {/* Kotak Pratinjau Video + Overlay 21 Landmark */}
-          <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-slate-950 shadow-md aspect-[4/3]">
+          {/* Kotak Pratinjau Video + Overlay 21 Landmark (Latar Solid & Bersih) */}
+          <div className="relative overflow-hidden rounded-3xl border border-slate-200 bg-slate-950 shadow-md aspect-[4/3]">
             <video
               ref={videoRef}
               playsInline
@@ -966,13 +966,13 @@ export default function TranslatorPage({ onViewAllHistory }) {
           </div>
 
           {/* Tombol Mulai/Hentikan Kamera & Saklar Tampilkan Landmark */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm">
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => startCamera()}
                 disabled={cameraActive}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-4 py-2 text-xs font-semibold text-white transition hover:bg-teal-800 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-full bg-teal-700 px-5 py-2.5 text-xs font-bold text-white transition hover:bg-teal-800 disabled:opacity-50"
               >
                 <Camera className="h-3.5 w-3.5" />
                 Mulai Kamera
@@ -981,14 +981,14 @@ export default function TranslatorPage({ onViewAllHistory }) {
                 type="button"
                 onClick={stopCamera}
                 disabled={!cameraActive}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-white px-5 py-2.5 text-xs font-bold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
               >
                 <Square className="h-3.5 w-3.5" />
                 Hentikan Kamera
               </button>
             </div>
 
-            <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-700">
+            <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-700">
               <input
                 type="checkbox"
                 checked={showLandmarks}
@@ -1000,7 +1000,7 @@ export default function TranslatorPage({ onViewAllHistory }) {
           </div>
 
           {/* Pengaturan Filter Anti-Spam & Ambang Kepercayaan */}
-          <div className="grid gap-3 rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm sm:grid-cols-2">
+          <div className="grid gap-3 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2">
             <div>
               <div className="flex items-center justify-between text-xs">
                 <span className="font-semibold text-slate-700">Ambang Kepercayaan</span>
@@ -1045,7 +1045,7 @@ export default function TranslatorPage({ onViewAllHistory }) {
         {/* ================= KOLOM KANAN: HASIL, TEKS, & RIWAYAT (Gambar 3.6) ================= */}
         <div className="space-y-4 lg:col-span-5">
           {/* Kartu 1: Hasil Terdeteksi */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-bold text-slate-800">Hasil Terdeteksi</h2>
               <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700">
@@ -1204,18 +1204,18 @@ export default function TranslatorPage({ onViewAllHistory }) {
             </div>
           </div>
 
-          {/* Kartu 2: Teks Terjemahan */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          {/* Kartu 2: Teks Terjemahan (Solid & Fokus Tinggi) */}
+          <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-bold text-slate-800">Teks Terjemahan</h2>
+              <h2 className="text-sm font-bold text-slate-900">Teks Terjemahan</h2>
               <div className="flex items-center gap-2">
                 {isSpeechSupported() && (
-                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:bg-slate-100">
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100">
                     <input
                       type="checkbox"
                       checked={autoSpeak}
                       onChange={(e) => setAutoSpeak(e.target.checked)}
-                      className="h-3 w-3 rounded border-slate-300 text-teal-700 focus:ring-teal-600"
+                      className="h-3.5 w-3.5 rounded border-slate-300 text-teal-700 focus:ring-teal-600"
                     />
                     Auto Suara
                   </label>
@@ -1223,31 +1223,33 @@ export default function TranslatorPage({ onViewAllHistory }) {
                 <button
                   type="button"
                   onClick={() => setTranslatedText((prev) => `${prev} `)}
-                  className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-600 hover:bg-slate-100"
+                  className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100"
                 >
                   + Spasi
                 </button>
-                <span className="text-xs text-slate-400">{translatedText.length} karakter</span>
+                <span className="text-xs font-medium text-slate-500">
+                  {translatedText.length} karakter
+                </span>
               </div>
             </div>
 
-            <div className="mt-3 flex min-h-[84px] items-center rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xl font-bold tracking-wide text-slate-900">
+            <div className="mt-3 flex min-h-[100px] items-center rounded-2xl border border-slate-200 bg-slate-50 px-5 py-4 text-2xl font-extrabold tracking-wide text-slate-900 sm:text-3xl">
               {translatedText || (
-                <span className="text-sm font-normal text-slate-400">
+                <span className="text-sm font-normal tracking-normal text-slate-500">
                   Peragakan isyarat di depan kamera untuk menyusun teks...
                 </span>
               )}
             </div>
 
-            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
+            <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-5">
               <button
                 type="button"
                 onClick={handleToggleSpeak}
                 disabled={!translatedText.trim() || !isSpeechSupported()}
-                className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition disabled:opacity-50 ${
+                className={`inline-flex items-center justify-center gap-1.5 rounded-full border px-3 py-2.5 text-xs font-bold transition disabled:opacity-45 ${
                   isSpeaking
                     ? 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100'
-                    : 'border-indigo-200 bg-indigo-50 text-indigo-800 hover:bg-indigo-100'
+                    : 'border-teal-200 bg-teal-50 text-teal-800 hover:bg-teal-100'
                 }`}
               >
                 {isSpeaking ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
@@ -1256,7 +1258,8 @@ export default function TranslatorPage({ onViewAllHistory }) {
               <button
                 type="button"
                 onClick={handleBackspace}
-                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                disabled={!translatedText}
+                className="inline-flex items-center justify-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-45"
               >
                 <Delete className="h-3.5 w-3.5" />
                 Hapus
@@ -1264,7 +1267,8 @@ export default function TranslatorPage({ onViewAllHistory }) {
               <button
                 type="button"
                 onClick={handleReset}
-                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                disabled={!translatedText}
+                className="inline-flex items-center justify-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-45"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 Reset
@@ -1272,7 +1276,8 @@ export default function TranslatorPage({ onViewAllHistory }) {
               <button
                 type="button"
                 onClick={handleSaveToHistory}
-                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-teal-200 bg-teal-50 px-3 py-2 text-xs font-semibold text-teal-800 hover:bg-teal-100"
+                disabled={!translatedText.trim()}
+                className="inline-flex items-center justify-center gap-1.5 rounded-full border border-teal-200 bg-teal-50 px-3 py-2.5 text-xs font-bold text-teal-800 hover:bg-teal-100 disabled:opacity-45"
               >
                 <BookmarkPlus className="h-3.5 w-3.5" />
                 Simpan
@@ -1280,7 +1285,8 @@ export default function TranslatorPage({ onViewAllHistory }) {
               <button
                 type="button"
                 onClick={handleCopy}
-                className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-teal-700 px-3 py-2 text-xs font-semibold text-white hover:bg-teal-800"
+                disabled={!translatedText}
+                className="col-span-2 inline-flex items-center justify-center gap-1.5 rounded-full bg-teal-700 px-3 py-2.5 text-xs font-bold text-white hover:bg-teal-800 disabled:opacity-45 sm:col-span-1"
               >
                 {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
                 {copied ? 'Tersalin' : 'Salin Teks'}
@@ -1289,7 +1295,7 @@ export default function TranslatorPage({ onViewAllHistory }) {
           </div>
 
           {/* Kartu 3: Riwayat Terbaru */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-bold text-slate-800">Riwayat Terbaru</h2>
               <button
@@ -1350,7 +1356,7 @@ export default function TranslatorPage({ onViewAllHistory }) {
       </div>
 
       {/* ================= PANEL DAFTAR GESTUR & PANDUAN SIBI ================= */}
-      <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="mt-6 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
           <div>
             <h2 className="text-sm font-bold text-slate-900">

@@ -1,24 +1,26 @@
-# 🤟 IsyaratKu — Sistem Penerjemah Bahasa Isyarat SIBI Berbasis Web
+# IsyaratKu — Sistem Penerjemah Bahasa Isyarat SIBI Berbasis Web
 
 **Pengembangan Sistem Penerjemah Bahasa Isyarat Berbasis Google MediaPipe dan Machine Learning sebagai Alat Bantu Komunikasi Tunarungu**  
 *(Proyek III — Program Studi D-IV Teknik Informatika, Universitas Logistik dan Bisnis Internasional)*
 
-### 👥 Tim Pengusul
+### Tim Pengusul
 1. **Alif Satria Raghib (714240005)** — *Jalur Abjad (Gestur Statis: Random Forest & FFNN), Normalisasi 63 Fitur Landmark, Endpoint `/api/predict/letter`, Mode Abjad, Penyangga Teks, Riwayat `LocalStorage`, Pengukuran FPS/Latensi.*
 2. **Zahra Nur’azijah Lutfiani (714240052)** — *Jalur Kata Dasar (Gestur Dinamis: LSTM 30 Bingkai), Kerangka Server FastAPI, Endpoint `/api/predict/word`, Antarmuka Web (Beranda, Izin Kamera, Visualisasi 21 Landmark, Mode Kata Dasar).*
 
 ---
 
-## ✨ Fitur Utama
+## Fitur Utama
 - **Streaming Real-Time via WebSocket (`/ws/predict`)** dengan *fallback* otomatis ke HTTP REST API (`/api/predict/letter` & `/api/predict/word`).
 - **Visualisasi 21 Landmark 3D Tangan** (Google MediaPipe Hands) beserta validasi geometri anti-deteksi palsu (*background/artefak*).
 - **Indikator Visual *Hold-Progress* & Buffer Gerakan**: Menampilkan progres penahanan gestur (`1/5` s.d. `5/5`), status pengumpulan urutan gerakan kata dasar (`1/10` s.d. `10/10`), konfirmasi **`✓ Masuk!`**, dan hitung mundur **Jeda Anti-Spam**.
 - **Pengaturan Langsung di UI**: Slider **Ambang Kepercayaan (60%–95%)** dan **Jeda Anti-Spam (1,0–4,0 detik)**, pemilih model (**FFNN** vs **Random Forest** untuk Abjad, **LSTM** untuk Kata Dasar), serta indikator status model (`Model ML Terlatih` vs `Mode Demo`).
+- **Belajar Isyarat SIBI (Kamus & Panduan Gerakan)**: Halaman khusus untuk mempelajari kosakata dan abjad SIBI lengkap dengan langkah peragaan.
+- **Text-to-Speech (Suara `id-ID`)**: Membacakan hasil terjemahan maupun kosakata latihan menggunakan Web Speech API peramban.
 - **Riwayat Terjemahan Lokal**: Tersimpan di `Web LocalStorage` peramban (tanpa RDBMS) lengkap dengan pencarian, filter mode, salin teks, dan hapus riwayat.
 
 ---
 
-## 📂 Struktur Proyek (Modular Sesuai Proposal Bab III)
+## Struktur Proyek (Modular Sesuai Proposal Bab III)
 
 ```text
 Proyek3/
@@ -45,21 +47,26 @@ Proyek3/
 │   │
 │   ├── models/                       # Berkas model terlatih (.pkl, .pt, hand_landmarker.task, & JSON label)
 │   ├── evaluation/                   # Hasil evaluasi (CSV metrik, top confused pairs, & grafik Confusion Matrix PNG)
+│   ├── tests/
+│   │   └── test_api.py               # Pengujian unit endpoint FastAPI & normalisasi landmark
 │   └── requirements.txt              # Dependensi Python Backend (FastAPI, Uvicorn, WebSockets, MediaPipe, PyTorch, dll.)
 │
 ├── frontend/                         # Antarmuka Web "IsyaratKu" (React + Vite + Tailwind CSS)
 │   ├── vite.config.js                # Konfigurasi Vite dev server + proxy /api & /ws ke backend port 8000
 │   ├── src/
+│   │   ├── App.jsx                   # Pengelola navigasi halaman & polling status backend
 │   │   ├── components/
-│   │   │   └── Navbar.jsx            # Navigasi utama & indikator "Sistem Siap"
+│   │   │   └── Navbar.jsx            # Navigasi utama & indikator "Server Terhubung" / "Server Offline"
 │   │   ├── pages/
-│   │   │   ├── HomePage.jsx          # Gambar 3.4: Halaman Beranda
-│   │   │   ├── CameraPermission.jsx  # Gambar 3.5: Layar Izin Akses Kamera (Uji T-01)
-│   │   │   ├── TranslatorPage.jsx    # Gambar 3.6: Halaman Penerjemah (WebSocket, Hold-Progress, Panduan SIBI)
-│   │   │   ├── HistoryPage.jsx       # Gambar 3.7 & 3.8: Halaman Riwayat Terjemahan (Web LocalStorage)
-│   │   │   └── AboutPage.jsx         # Gambar 3.9: Halaman Tentang IsyaratKu
+│   │   │   ├── HomePage.jsx          # Halaman Beranda
+│   │   │   ├── CameraPermission.jsx  # Layar Izin Akses Kamera (Uji T-01)
+│   │   │   ├── TranslatorPage.jsx    # Halaman Penerjemah (WebSocket, Hold-Progress, Panduan SIBI, TTS)
+│   │   │   ├── LearnPage.jsx         # Halaman Belajar Isyarat SIBI (Kamus & Panduan Peragaan)
+│   │   │   ├── HistoryPage.jsx       # Halaman Riwayat Terjemahan (Web LocalStorage)
+│   │   │   └── AboutPage.jsx         # Halaman Tentang IsyaratKu
 │   │   └── services/
 │   │       ├── api.js                # Klien WebSocket (/ws/predict) & HTTP REST API ke Backend FastAPI
+│   │       ├── speech.js             # Utilitas Text-to-Speech (Web Speech API id-ID)
 │   │       └── storage.js            # Manajemen Riwayat Terjemahan pada LocalStorage peramban
 │   └── package.json
 │
@@ -68,29 +75,33 @@ Proyek3/
 
 ---
 
-## ⚙️ Prasyarat
+## Prasyarat
 - **Python 3.10+** (direkomendasikan 3.10–3.14)
 - **Node.js 18+** & **npm**
 - **Kamera web (webcam)** standar
 
 ---
 
-## 🚀 Cara Menjalankan Aplikasi Web
+## Cara Menjalankan Aplikasi Web
 
 Jalankan **Backend** dan **Frontend** pada **2 terminal terpisah**.
 
 ### 1. Terminal 1 — Menjalankan Backend (FastAPI + WebSocket)
 ```powershell
 cd backend
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
+*(Jika `.venv` sudah ada, cukup jalankan `.\.venv\Scripts\Activate.ps1` sebelum `uvicorn`.)*
 - Server API berjalan di: `http://127.0.0.1:8000`
 - Endpoint WebSocket *real-time*: `ws://127.0.0.1:8000/ws/predict`
 - Dokumentasi interaktif Swagger UI (pengujian REST API): `http://127.0.0.1:8000/docs`
 
-> ✅ Saat server menyala, pastikan log menampilkan:  
+> Saat server menyala, pastikan log menampilkan:  
 > `[INFO] Model Random Forest dimuat dari ...` dan `[INFO] Model FFNN dimuat dari ...`
+> *(Catatan: Model kata dasar LSTM akan aktif jika berkas model LSTM sudah dilatih melalui `train_words.py`; jika belum ada, mode kata dasar berjalan dalam mode demo.)*
 
 ---
 
@@ -101,7 +112,7 @@ npm install
 npm run dev
 ```
 
-> 💡 **Catatan Windows PowerShell:** Jika muncul error *Execution Policy* (`npm.ps1 cannot be loaded because running scripts is disabled`), gunakan **`npm.cmd`**:
+> **Catatan Windows PowerShell:** Jika muncul error *Execution Policy* (`npm.ps1 cannot be loaded because running scripts is disabled`), gunakan **`npm.cmd`**:
 > ```powershell
 > cd frontend
 > npm.cmd install
@@ -109,12 +120,12 @@ npm run dev
 > ```
 
 - Buka peramban (Chrome / Edge / Opera) pada URL yang ditampilkan Vite (biasanya `http://localhost:5173`).
-- Klik **Mulai Menerjemahkan** ➔ **Izinkan Kamera**.
-- Pastikan muncul badge hijau **`⚡ WS`** di pojok kanan atas pratinjau kamera yang menandakan koneksi WebSocket aktif.
+- Klik **Mulai Menerjemahkan** -> **Izinkan Kamera**.
+- Pastikan muncul badge hijau **`WS`** di pojok kanan atas pratinjau kamera yang menandakan koneksi WebSocket aktif.
 
 ---
 
-## 🧠 Pipeline Pengumpulan Data, Pelatihan Model, & Pengujian (`ml_pipeline/`)
+## Pipeline Pengumpulan Data, Pelatihan Model, & Pengujian (`ml_pipeline/`)
 
 Semua perintah di bawah dijalankan dari folder akar proyek (`Proyek3/`):
 
@@ -144,9 +155,15 @@ Semua perintah di bawah dijalankan dari folder akar proyek (`Proyek3/`):
 python backend/ml_pipeline/test_robustness.py
 ```
 
+### D. Pengujian Unit API Backend
+```powershell
+cd backend
+python -m unittest tests/test_api.py
+```
+
 ---
 
-## 📊 Hasil Evaluasi Model Abjad SIBI Saat Ini (24 Kelas, Data Uji Murni: 456 Sampel)
+## Hasil Evaluasi Model Abjad SIBI Saat Ini (24 Kelas, Data Uji Murni: 456 Sampel)
 
 | Model | Akurasi | Precision | Recall | F1-Score | Latensi Rata-rata | Ukuran Model |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |

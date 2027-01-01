@@ -42,7 +42,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-800">
+    <div className="min-h-screen flex flex-col bg-slate-100/75 text-slate-800">
       <Navbar
         activePage={activePage}
         onNavigate={handleNavigate}
