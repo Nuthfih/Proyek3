@@ -7,9 +7,9 @@ import {
   Search,
   ArrowRight,
   Lock,
-  Sparkles,
 } from 'lucide-react';
 import IsyaratKuMascot from '../components/IsyaratKuMascot';
+import Reveal from '../components/Reveal';
 
 const LETTER_CARDS = [
   { letter: 'S', img: '/images/letters/S.webp' },
@@ -22,19 +22,14 @@ const WORD_PILLS = ['HALO', 'SAYA', 'MAKAN', 'MINUM', 'TOLONG', 'TERIMA KASIH'];
 
 export default function HomePage({ onStartTranslate, onOpenLearn }) {
   return (
-    <div className="space-y-24 pb-24">
+    <div className="space-y-16 pb-16 sm:space-y-24 sm:pb-24">
       {/* ================= 1. CENTERED PHANTOM-STYLE HERO ================= */}
-      <section className="mx-auto max-w-5xl px-4 pt-12 text-center sm:px-6 lg:pt-16">
-        <div className="animate-fade-up mx-auto mb-3 flex items-center justify-center">
+      <section className="mx-auto max-w-5xl px-4 pt-8 text-center sm:px-6 sm:pt-12 lg:pt-16">
+        <div className="animate-fade-up mx-auto mb-4 flex items-center justify-center">
           <IsyaratKuMascot className="h-28 w-28 sm:h-32 sm:w-32" variant="menyapa" />
         </div>
 
-        <span className="animate-fade-up inline-flex items-center gap-2 rounded-full border border-teal-200 bg-teal-50 px-4 py-1.5 text-xs font-bold text-teal-800">
-          <Sparkles className="h-3.5 w-3.5 text-teal-700" />
-          Penerjemah SIBI Real-Time
-        </span>
-
-        <h1 className="animate-fade-up mx-auto mt-5 max-w-3xl text-4xl font-extrabold tracking-tight text-slate-900 sm:text-6xl lg:text-[4.25rem] lg:leading-[1.05]">
+        <h1 className="animate-fade-up mx-auto max-w-3xl text-4xl font-extrabold tracking-tight text-slate-900 sm:text-6xl lg:text-[4.25rem] lg:leading-[1.05]">
           Bahasa isyarat jadi teks &amp; suara dalam sekejap.
         </h1>
 
@@ -156,7 +151,8 @@ export default function HomePage({ onStartTranslate, onOpenLearn }) {
       </section>
 
       {/* ================= 2. BENTO SHOWCASE (ala Phantom Tools / Spend & Save) ================= */}
-      <section className="mx-auto max-w-6xl px-4 sm:px-6">
+      <Reveal>
+        <section className="mx-auto max-w-6xl px-4 sm:px-6">
         <div className="mx-auto max-w-2xl text-center">
           <h2 className="text-3xl font-extrabold tracking-tight text-slate-900 sm:text-5xl">
             Satu aplikasi untuk terjemah dan belajar.
@@ -168,12 +164,12 @@ export default function HomePage({ onStartTranslate, onOpenLearn }) {
 
         <div className="mt-12 grid gap-6 lg:grid-cols-12">
           {/* Bento 1: Abjad SIBI (span 7) */}
-          <div className="flex flex-col justify-between rounded-[2rem] border border-slate-200 bg-white p-8 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-md lg:col-span-7">
+          <div className="flex min-w-0 flex-col justify-between rounded-[2rem] border border-slate-200 bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-md sm:p-8 lg:col-span-7">
             <div>
               <span className="inline-block rounded-full bg-teal-50 px-3.5 py-1 text-xs font-bold text-teal-800">
                 Mode Abjad A–Z
               </span>
-              <h3 className="mt-3 text-2xl font-extrabold text-slate-900">
+              <h3 className="mt-3 text-xl font-extrabold text-slate-900 sm:text-2xl">
                 Kenali 26 huruf SIBI secara instan
               </h3>
               <p className="mt-2 max-w-md text-sm text-slate-600">
@@ -182,7 +178,7 @@ export default function HomePage({ onStartTranslate, onOpenLearn }) {
               </p>
             </div>
 
-            <div className="mt-6 grid grid-cols-4 gap-3 rounded-3xl bg-slate-50 p-4">
+            <div className="mt-6 grid grid-cols-2 gap-3 rounded-3xl bg-slate-50 p-3.5 sm:grid-cols-4 sm:p-4">
               {LETTER_CARDS.map((item, idx) => (
                 <div
                   key={`${item.letter}-${idx}`}
@@ -202,12 +198,12 @@ export default function HomePage({ onStartTranslate, onOpenLearn }) {
           </div>
 
           {/* Bento 2: Kata Dasar (span 5) */}
-          <div className="flex flex-col justify-between rounded-[2rem] border border-slate-200 bg-white p-8 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-md lg:col-span-5">
+          <div className="flex flex-col justify-between rounded-[2rem] border border-slate-200 bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-md sm:p-8 lg:col-span-5">
             <div>
               <span className="inline-block rounded-full bg-emerald-50 px-3.5 py-1 text-xs font-bold text-emerald-700">
                 Mode Kata Dasar
               </span>
-              <h3 className="mt-3 text-2xl font-extrabold text-slate-900">
+              <h3 className="mt-3 text-xl font-extrabold text-slate-900 sm:text-2xl">
                 Gestur dinamis sehari-hari
               </h3>
               <p className="mt-2 text-sm text-slate-600">
@@ -228,12 +224,12 @@ export default function HomePage({ onStartTranslate, onOpenLearn }) {
           </div>
 
           {/* Bento 3: Suara TTS (span 5) */}
-          <div className="flex flex-col justify-between rounded-[2rem] border border-slate-200 bg-white p-8 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-md lg:col-span-5">
+          <div className="flex flex-col justify-between rounded-[2rem] border border-slate-200 bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-md sm:p-8 lg:col-span-5">
             <div>
               <span className="inline-block rounded-full bg-amber-50 px-3.5 py-1 text-xs font-bold text-amber-800">
                 Suara Otomatis
               </span>
-              <h3 className="mt-3 text-2xl font-extrabold text-slate-900">
+              <h3 className="mt-3 text-xl font-extrabold text-slate-900 sm:text-2xl">
                 Bacakan hasil dengan suara
               </h3>
               <p className="mt-2 text-sm text-slate-600">
@@ -242,7 +238,7 @@ export default function HomePage({ onStartTranslate, onOpenLearn }) {
               </p>
             </div>
 
-            <div className="mt-6 flex items-center justify-between rounded-3xl bg-slate-50 p-5">
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-3xl bg-slate-50 p-4 sm:p-5">
               <div className="flex items-center gap-1.5">
                 {[18, 30, 44, 26, 38, 20, 34].map((h, i) => (
                   <span
@@ -262,12 +258,12 @@ export default function HomePage({ onStartTranslate, onOpenLearn }) {
           </div>
 
           {/* Bento 4: Kamus Belajar (span 7) */}
-          <div className="flex flex-col justify-between rounded-[2rem] border border-slate-200 bg-white p-8 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-md lg:col-span-7">
+          <div className="flex min-w-0 flex-col justify-between rounded-[2rem] border border-slate-200 bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-md sm:p-8 lg:col-span-7">
             <div>
               <span className="inline-block rounded-full bg-teal-50 px-3.5 py-1 text-xs font-bold text-teal-800">
                 Belajar Dua Arah
               </span>
-              <h3 className="mt-3 text-2xl font-extrabold text-slate-900">
+              <h3 className="mt-3 text-xl font-extrabold text-slate-900 sm:text-2xl">
                 Teman dengar bisa belajar membalas isyarat
               </h3>
               <p className="mt-2 max-w-lg text-sm text-slate-600">
@@ -276,15 +272,15 @@ export default function HomePage({ onStartTranslate, onOpenLearn }) {
               </p>
             </div>
 
-            <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-3xl bg-slate-50 p-5">
-              <div className="flex flex-1 items-center gap-2.5 rounded-full border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600">
-                <Search className="h-4 w-4 text-teal-700" />
-                <span>Cari kata: &ldquo;makan&rdquo;, &ldquo;tolong&rdquo;, &ldquo;halo&rdquo;...</span>
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-3xl bg-slate-50 p-4 sm:p-5">
+              <div className="flex min-w-[200px] flex-1 items-center gap-2.5 rounded-full border border-slate-200 bg-white px-4 py-3 text-xs text-slate-600 sm:text-sm">
+                <Search className="h-4 w-4 shrink-0 text-teal-700" />
+                <span className="truncate">Cari kata: &ldquo;makan&rdquo;, &ldquo;tolong&rdquo;, &ldquo;halo&rdquo;...</span>
               </div>
               <button
                 type="button"
                 onClick={onOpenLearn}
-                className="inline-flex items-center gap-1.5 rounded-full bg-slate-900 px-5 py-3 text-xs font-bold text-white transition hover:bg-slate-800"
+                className="inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-slate-900 px-5 py-3 text-xs font-bold text-white transition hover:bg-slate-800 sm:w-auto"
               >
                 Coba Kamus
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -293,9 +289,11 @@ export default function HomePage({ onStartTranslate, onOpenLearn }) {
           </div>
         </div>
       </section>
+      </Reveal>
 
       {/* ================= 3. PRIVASI & KEAMANAN (ala Phantom Security) ================= */}
-      <section className="mx-auto max-w-6xl px-4 sm:px-6">
+      <Reveal delay={80}>
+        <section className="mx-auto max-w-6xl px-4 sm:px-6">
         <div className="grid items-center gap-8 rounded-[2.5rem] border border-slate-200 bg-white p-8 shadow-sm sm:p-12 lg:grid-cols-12">
           <div className="space-y-4 lg:col-span-7">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3.5 py-1 text-xs font-bold text-emerald-700">
@@ -332,9 +330,11 @@ export default function HomePage({ onStartTranslate, onOpenLearn }) {
           </div>
         </div>
       </section>
+      </Reveal>
 
       {/* ================= 4. CTA PENUTUP BESAR (ala Phantom Download CTA) ================= */}
-      <section className="mx-auto max-w-6xl px-4 sm:px-6">
+      <Reveal delay={100}>
+        <section className="mx-auto max-w-6xl px-4 sm:px-6">
         <div className="flex flex-col items-center rounded-[2.5rem] bg-teal-700 px-6 py-14 text-center text-white shadow-lg sm:px-12">
           <h2 className="max-w-2xl text-3xl font-extrabold tracking-tight sm:text-5xl">
             Siap berkomunikasi lebih mudah hari ini?
@@ -346,7 +346,7 @@ export default function HomePage({ onStartTranslate, onOpenLearn }) {
           <button
             type="button"
             onClick={onStartTranslate}
-            className="mt-8 inline-flex items-center gap-2 rounded-full bg-white px-8 py-4 text-sm font-bold text-teal-900 shadow transition hover:bg-teal-50"
+            className="mt-8 inline-flex items-center gap-2 rounded-full bg-white px-8 py-4 text-sm font-bold text-teal-900 shadow-md transition-all duration-200 hover:-translate-y-0.5 hover:bg-teal-50 hover:shadow-lg active:scale-[0.98]"
           >
             <Camera className="h-4 w-4" />
             Mulai Menerjemahkan
@@ -354,6 +354,7 @@ export default function HomePage({ onStartTranslate, onOpenLearn }) {
           </button>
         </div>
       </section>
+      </Reveal>
     </div>
   );
 }

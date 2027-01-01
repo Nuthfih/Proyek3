@@ -2,15 +2,14 @@ import React, { useMemo, useState } from 'react';
 import {
   Search,
   PlayCircle,
-  Video,
   Camera,
-  BookOpen,
   X,
   CheckCircle2,
   Clock,
   Volume2,
 } from 'lucide-react';
 import { isSpeechSupported, speakText } from '../services/speech';
+import IsyaratKuMascot from '../components/IsyaratKuMascot';
 
 /**
  * Daftar gestur SIBI untuk fitur Belajar / Kamus Video Peragaan.
@@ -175,28 +174,27 @@ export default function LearnPage({ onStartTranslate }) {
   const isPlaceholder = Boolean(videoErrorMap[selectedItem.id]);
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
+    <div className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 sm:py-10">
       {/* Header & Pencarian */}
-      <div className="rounded-3xl border border-slate-200 bg-white p-7 shadow-sm">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 px-3.5 py-1 text-xs font-bold text-teal-800">
-              <BookOpen className="h-3.5 w-3.5" />
-              Belajar Isyarat SIBI
-            </span>
-            <h1 className="mt-2.5 text-2xl font-extrabold text-slate-900 sm:text-3xl">
-              Kamus &amp; Video Peragaan SIBI
-            </h1>
-            <p className="mt-1 max-w-2xl text-sm text-slate-600">
-              Ketik kata atau huruf yang ingin kamu sampaikan ke teman tuli, lalu pelajari video
-              peragaan dan langkah gerakannya.
-            </p>
+      <div className="animate-fade-up rounded-[2rem] border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <IsyaratKuMascot className="hidden h-20 w-20 shrink-0 sm:block" variant="belajar" />
+            <div>
+              <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
+                Kamus &amp; Video Peragaan SIBI
+              </h1>
+              <p className="mt-1.5 max-w-2xl text-sm text-slate-600">
+                Ketik kata atau huruf yang ingin kamu sampaikan ke teman tuli, lalu pelajari video
+                peragaan dan langkah gerakannya.
+              </p>
+            </div>
           </div>
 
           <button
             type="button"
             onClick={onStartTranslate}
-            className="inline-flex items-center gap-2 rounded-full bg-teal-700 px-5 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-teal-800"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-teal-700 px-6 py-3 text-xs font-bold text-white shadow-md transition-all duration-200 hover:-translate-y-0.5 hover:bg-teal-800 hover:shadow-lg active:scale-[0.98] sm:w-auto"
           >
             <Camera className="h-4 w-4" />
             Coba Praktik di Penerjemah
@@ -204,8 +202,8 @@ export default function LearnPage({ onStartTranslate }) {
         </div>
 
         {/* Kolom Pencarian + Filter Kategori */}
-        <div className="mt-5 flex flex-wrap items-center gap-3">
-          <div className="relative flex-1 min-w-[240px]">
+        <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+          <div className="relative w-full sm:flex-1">
             <Search className="pointer-events-none absolute left-4 top-3 h-4 w-4 text-slate-400" />
             <input
               type="text"
@@ -233,7 +231,7 @@ export default function LearnPage({ onStartTranslate }) {
             )}
           </div>
 
-          <div className="inline-flex rounded-full bg-slate-100 p-1">
+          <div className="grid grid-cols-3 rounded-full bg-slate-100 p-1 sm:inline-flex">
             {['Semua', 'Kata Dasar', 'Abjad'].map((cat) => (
               <button
                 key={cat}
@@ -274,17 +272,17 @@ export default function LearnPage({ onStartTranslate }) {
       {/* Konten Utama: Video Peragaan (Kiri) + Daftar Kata (Kanan) */}
       <div className="grid gap-6 lg:grid-cols-12">
         {/* Kolom Kiri: Pemutar Video Peragaan */}
-        <div className="space-y-4 lg:col-span-7">
-          <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5">
-                <span className="flex h-10 min-w-[40px] items-center justify-center rounded-xl bg-teal-700 px-3 text-base font-extrabold text-white">
+        <div className="animate-fade-up stagger-1 min-w-0 space-y-4 lg:col-span-7">
+          <div className="rounded-[2rem] border border-slate-200 bg-white p-4 shadow-sm sm:p-7">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-3">
+                <span className="flex h-11 min-w-[44px] items-center justify-center rounded-2xl bg-teal-700 px-3 text-base font-extrabold text-white shadow-sm">
                   {selectedItem.label.length <= 2
                     ? selectedItem.label
                     : selectedItem.label.slice(0, 1)}
                 </span>
                 <div>
-                  <h2 className="text-lg font-bold text-slate-900">
+                  <h2 className="text-lg font-extrabold tracking-tight text-slate-900">
                     {selectedItem.category === 'Abjad'
                       ? `Huruf ${selectedItem.label}`
                       : selectedItem.label}
@@ -300,7 +298,7 @@ export default function LearnPage({ onStartTranslate }) {
                   <button
                     type="button"
                     onClick={() => speakText(selectedItem.label)}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-[11px] font-semibold text-indigo-800 transition hover:bg-indigo-100"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-3.5 py-1.5 text-[11px] font-bold text-indigo-800 transition hover:bg-indigo-100"
                     title="Dengar pengucapan"
                   >
                     <Volume2 className="h-3.5 w-3.5" />
@@ -308,7 +306,7 @@ export default function LearnPage({ onStartTranslate }) {
                   </button>
                 )}
                 <span
-                  className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-semibold ${
+                  className={`inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 text-[11px] font-bold ${
                   isPlaceholder
                     ? 'bg-amber-50 text-amber-700 border border-amber-200'
                     : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
@@ -317,7 +315,7 @@ export default function LearnPage({ onStartTranslate }) {
                 {isPlaceholder ? (
                   <>
                     <Clock className="h-3 w-3" />
-                    Video Belum Diunggah
+                    {selectedItem.category === 'Abjad' ? 'Panduan Gambar' : 'Segera Hadir'}
                   </>
                 ) : (
                   <>
@@ -330,7 +328,7 @@ export default function LearnPage({ onStartTranslate }) {
             </div>
 
             {/* Area Pemutar Video */}
-            <div className="relative overflow-hidden rounded-xl border border-slate-200 bg-slate-900 aspect-video">
+            <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-slate-900 aspect-video">
               {!isPlaceholder ? (
                 <video
                   key={selectedItem.id}
@@ -346,23 +344,29 @@ export default function LearnPage({ onStartTranslate }) {
                   }
                   className="h-full w-full object-contain"
                 />
+              ) : selectedItem.category === 'Abjad' ? (
+                <div className="flex h-full w-full flex-col items-center justify-center bg-slate-50 p-6 text-center">
+                  <img
+                    src={`/images/letters/${selectedItem.label}.webp`}
+                    alt={`Isyarat SIBI Huruf ${selectedItem.label}`}
+                    className="h-44 w-auto object-contain sm:h-52"
+                  />
+                  <span className="mt-3 text-xs font-semibold text-slate-600">
+                    Ilustrasi posisi tangan huruf {selectedItem.label} (SIBI)
+                  </span>
+                </div>
               ) : (
                 <div className="flex h-full w-full flex-col items-center justify-center p-6 text-center text-white">
                   <div className="mb-3 flex h-16 w-16 items-center justify-center rounded-2xl bg-teal-600/20 text-teal-300 ring-1 ring-teal-400/30">
                     <PlayCircle className="h-9 w-9" />
                   </div>
-                  <div className="text-sm font-bold text-white">
-                    Pratinjau Video Peragaan: &ldquo;{selectedItem.label}&rdquo;
+                  <div className="text-base font-bold text-white">
+                    Peragaan Isyarat &ldquo;{selectedItem.label}&rdquo;
                   </div>
                   <p className="mt-1.5 max-w-md text-xs leading-relaxed text-slate-300">
-                    Rekaman video peragaan untuk isyarat ini belum tersedia. Letakkan berkas video
-                    pada <code className="rounded bg-slate-800 px-1.5 py-0.5 text-teal-300">frontend/public{selectedItem.videoPath}</code>{' '}
-                    agar otomatis tampil di pemutar ini.
+                    Video peragaan untuk kata ini sedang disiapkan. Sementara itu, ikuti panduan
+                    langkah gerakan di bawah ini untuk mempraktikkannya.
                   </p>
-                  <div className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-slate-800 px-3 py-1 text-[11px] text-slate-300">
-                    <Video className="h-3.5 w-3.5 text-teal-400" />
-                    Format disarankan: MP4 (rasio 16:9 atau 4:3)
-                  </div>
                 </div>
               )}
             </div>
@@ -371,16 +375,16 @@ export default function LearnPage({ onStartTranslate }) {
             {!isPlaceholder && (
               <div className="mt-3 flex items-center justify-between text-xs text-slate-600">
                 <span>Kecepatan putar video:</span>
-                <div className="inline-flex gap-1">
+                <div className="inline-flex gap-1 rounded-full bg-slate-100 p-1">
                   {[0.5, 0.75, 1, 1.25].map((rate) => (
                     <button
                       key={rate}
                       type="button"
                       onClick={() => setPlaybackRate(rate)}
-                      className={`rounded-md px-2.5 py-1 font-semibold transition ${
+                      className={`rounded-full px-3 py-1 font-bold transition ${
                         playbackRate === rate
-                          ? 'bg-teal-700 text-white'
-                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                          ? 'bg-teal-700 text-white shadow-sm'
+                          : 'text-slate-600 hover:text-slate-900'
                       }`}
                     >
                       {rate}x
@@ -391,13 +395,13 @@ export default function LearnPage({ onStartTranslate }) {
             )}
 
             {/* Panduan Langkah Gerakan */}
-            <div className="mt-4 rounded-xl border border-slate-100 bg-slate-50 p-4">
+            <div className="mt-4 rounded-2xl border border-slate-100 bg-slate-50 p-4">
               <div className="text-xs font-bold uppercase tracking-wider text-teal-800">
                 Panduan Cara Memperagakan
               </div>
-              <ol className="mt-2 space-y-1.5 text-sm text-slate-700">
+              <ol className="mt-2.5 space-y-2 text-sm text-slate-700">
                 {selectedItem.steps.map((step, idx) => (
-                  <li key={idx} className="flex items-start gap-2">
+                  <li key={idx} className="flex items-start gap-2.5">
                     <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-teal-700 text-[11px] font-bold text-white">
                       {idx + 1}
                     </span>
@@ -410,18 +414,19 @@ export default function LearnPage({ onStartTranslate }) {
         </div>
 
         {/* Kolom Kanan: Daftar Hasil Pencarian */}
-        <div className="lg:col-span-5">
-          <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-sm font-bold text-slate-800">
+        <div className="animate-fade-up stagger-2 min-w-0 lg:col-span-5">
+          <div className="rounded-[2rem] border border-slate-200 bg-white p-4 shadow-sm sm:p-7">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-extrabold tracking-tight text-slate-800">
                 Daftar Isyarat ({filteredItems.length})
               </h2>
-              <span className="text-xs text-slate-400">Klik untuk melihat peragaan</span>
+              <span className="text-xs text-slate-500">Klik untuk melihat peragaan</span>
             </div>
 
             {filteredItems.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-12 text-center">
-                <p className="text-sm font-semibold text-slate-700">
+              <div className="flex flex-col items-center rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-10 text-center">
+                <IsyaratKuMascot className="mb-2 h-20 w-20" variant="wave" />
+                <p className="text-sm font-bold text-slate-700">
                   Isyarat &ldquo;{searchQuery}&rdquo; tidak ditemukan
                 </p>
                 <p className="mt-1 text-xs text-slate-500">
@@ -438,10 +443,10 @@ export default function LearnPage({ onStartTranslate }) {
                       key={item.id}
                       type="button"
                       onClick={() => handleSelectItem(item)}
-                      className={`flex w-full items-center justify-between gap-3 rounded-xl border p-3 text-left transition ${
+                      className={`flex w-full items-center justify-between gap-3 rounded-2xl border p-3.5 text-left transition-all duration-150 ${
                         isActive
                           ? 'border-teal-600 bg-teal-50 ring-1 ring-teal-500/30'
-                          : 'border-slate-200 bg-white hover:bg-slate-50'
+                          : 'border-slate-200 bg-white hover:-translate-y-0.5 hover:bg-slate-50 hover:shadow-sm'
                       }`}
                     >
                       <div className="min-w-0 flex-1">
@@ -449,7 +454,7 @@ export default function LearnPage({ onStartTranslate }) {
                           <span className="text-sm font-bold text-slate-900">
                             {item.category === 'Abjad' ? `Huruf ${item.label}` : item.label}
                           </span>
-                          <span className="rounded bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                          <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-semibold text-slate-600">
                             {item.category}
                           </span>
                         </div>

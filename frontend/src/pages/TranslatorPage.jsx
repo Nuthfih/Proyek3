@@ -7,11 +7,11 @@ import {
   Delete,
   Check,
   Lock,
-  Info,
   BookmarkPlus,
   Volume2,
   VolumeX,
-  Zap,
+  SlidersHorizontal,
+  BookOpen,
 } from 'lucide-react';
 import { getPredictWebSocketUrl, predictLetter, predictWord } from '../services/api';
 import { addTranslationHistory, getTranslationHistory } from '../services/storage';
@@ -104,6 +104,8 @@ export default function TranslatorPage({ onViewAllHistory }) {
   // Pengaturan Filter Anti-Spam (Kebutuhan F-07)
   const [confidenceThreshold, setConfidenceThreshold] = useState(0.75);
   const [cooldownMs, setCooldownMs] = useState(2000);
+  const [showSettings, setShowSettings] = useState(false);
+  const [showGuide, setShowGuide] = useState(false);
 
   // Penyangga huruf/kata (Kebutuhan F-07)
   const [translatedText, setTranslatedText] = useState('');
@@ -131,6 +133,24 @@ export default function TranslatorPage({ onViewAllHistory }) {
   cooldownRef.current = cooldownMs;
   const autoSpeakRef = useRef(autoSpeak);
   autoSpeakRef.current = autoSpeak;
+  const translatedTextRef = useRef(translatedText);
+  translatedTextRef.current = translatedText;
+  const confidenceRef = useRef(confidence);
+  confidenceRef.current = confidence;
+  const lastSavedTextRef = useRef('');
+
+  useEffect(() => {
+    return () => {
+      const pending = translatedTextRef.current.trim();
+      if (pending && pending !== lastSavedTextRef.current) {
+        addTranslationHistory({
+          text: pending,
+          mode: modeRef.current,
+          confidence: confidenceRef.current / 100 || 0.92,
+        });
+      }
+    };
+  }, []);
 
   const refreshDevices = async () => {
     try {
@@ -656,9 +676,11 @@ export default function TranslatorPage({ onViewAllHistory }) {
   };
 
   const handleSaveToHistory = () => {
-    if (!translatedText.trim()) return;
+    const clean = translatedText.trim();
+    if (!clean || clean === lastSavedTextRef.current) return;
+    lastSavedTextRef.current = clean;
     const updated = addTranslationHistory({
-      text: translatedText,
+      text: clean,
       mode,
       confidence: confidence / 100 || 0.92,
     });
@@ -722,6 +744,7 @@ export default function TranslatorPage({ onViewAllHistory }) {
 
   const handleCopy = async () => {
     if (!translatedText) return;
+    handleSaveToHistory();
     try {
       await navigator.clipboard.writeText(translatedText);
       setCopied(true);
@@ -747,88 +770,190 @@ export default function TranslatorPage({ onViewAllHistory }) {
   };
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
+    <div className="mx-auto max-w-6xl space-y-5 px-4 py-6 sm:px-6">
       <canvas ref={captureCanvasRef} className="hidden" />
 
-      <div className="grid gap-6 lg:grid-cols-12">
-        {/* ================= KOLOM KIRI: KAMERA & KONTROL (Gambar 3.6) ================= */}
-        <div className="space-y-4 lg:col-span-7">
-          {/* Baris Pilihan Mode, Kamera, Model, dan Status */}
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-3xl border border-slate-200 bg-white p-3.5 shadow-sm">
-            <div className="inline-flex rounded-full bg-slate-100 p-1">
-              <button
-                type="button"
-                onClick={() => switchMode('letter')}
-                className={`rounded-full px-4 py-1.5 text-xs font-bold transition ${
-                  mode === 'letter'
-                    ? 'bg-teal-700 text-white shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Abjad
-              </button>
-              <button
-                type="button"
-                onClick={() => switchMode('word')}
-                className={`rounded-full px-4 py-1.5 text-xs font-bold transition ${
-                  mode === 'word'
-                    ? 'bg-teal-700 text-white shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Kata Dasar
-              </button>
-            </div>
-
-            {mode === 'letter' ? (
-              <select
-                value={modelType}
-                onChange={(e) => setModelType(e.target.value)}
-                className="rounded-full border border-slate-200 bg-slate-50 px-3.5 py-1.5 text-xs font-semibold text-slate-700"
-              >
-                <option value="random_forest">Model: Random Forest</option>
-                <option value="ffnn">Model: FFNN</option>
-              </select>
-            ) : (
-              <span className="rounded-full border border-teal-200 bg-teal-50 px-3.5 py-1.5 text-xs font-semibold text-teal-800">
-                Model: LSTM (30 Bingkai)
-              </span>
-            )}
-
-            <select
-              value={selectedDeviceId}
-              onChange={(e) => {
-                setSelectedDeviceId(e.target.value);
-                startCamera(e.target.value);
-              }}
-              className="max-w-[180px] truncate rounded-full border border-slate-200 bg-slate-50 px-3.5 py-1.5 text-xs font-medium text-slate-700"
-            >
-              {devices.length === 0 && <option value="">Kamera Web Default</option>}
-              {devices.map((d, i) => (
-                <option key={d.deviceId || i} value={d.deviceId}>
-                  {d.label || `Kamera Web ${i + 1}`}
-                </option>
-              ))}
-            </select>
-
+      {/* ================= TOP PILL BAR (ALA PHANTOM) ================= */}
+      <div className="animate-fade-up flex flex-col gap-3 rounded-[2rem] border border-slate-200 bg-white px-4 py-3 shadow-sm sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <div className="grid grid-cols-2 rounded-full bg-slate-100 p-1 sm:inline-flex">
+          <button
+            type="button"
+            onClick={() => switchMode('letter')}
+            className={`rounded-full px-4 py-1.5 text-center text-xs font-bold transition sm:px-5 ${
+              mode === 'letter'
+                ? 'bg-teal-700 text-white shadow-sm'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            Abjad A–Z
+          </button>
+          <button
+            type="button"
+            onClick={() => switchMode('word')}
+            className={`inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold transition sm:px-5 ${
+              mode === 'word'
+                ? 'bg-teal-700 text-white shadow-sm'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            Kata Dasar
             <span
-              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${
-                cameraActive
-                  ? 'bg-emerald-50 text-emerald-700'
-                  : 'bg-slate-100 text-slate-600'
+              className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                mode === 'word' ? 'bg-white/20 text-white' : 'bg-amber-100 text-amber-800'
               }`}
             >
-              <span
-                className={`h-2 w-2 rounded-full ${
-                  cameraActive ? 'bg-emerald-500' : 'bg-slate-400'
-                }`}
-              />
-              {cameraActive ? 'Kamera Aktif' : 'Nonaktif'}
+              Beta
             </span>
+          </button>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold ${
+              cameraActive ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'
+            }`}
+          >
+            <span
+              className={`h-2 w-2 rounded-full ${
+                cameraActive ? 'bg-emerald-500' : 'bg-slate-400'
+              }`}
+            />
+            {cameraActive ? 'Kamera Aktif' : 'Nonaktif'}
+          </span>
+
+          <button
+            type="button"
+            onClick={() => setShowGuide((prev) => !prev)}
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-bold transition ${
+              showGuide
+                ? 'border-teal-600 bg-teal-50 text-teal-800'
+                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+            }`}
+          >
+            <BookOpen className="h-3.5 w-3.5 text-teal-700" />
+            Panduan ({mode === 'letter' ? '26' : '8'})
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowSettings((prev) => !prev)}
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-bold transition ${
+              showSettings
+                ? 'border-teal-600 bg-teal-50 text-teal-800'
+                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+            }`}
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5 text-teal-700" />
+            Pengaturan
+          </button>
+        </div>
+      </div>
+
+      {/* ================= PANEL PENGATURAN LANJUTAN (COLLAPSIBLE) ================= */}
+      {showSettings && (
+        <div className="animate-pop-in rounded-[2rem] border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div>
+              <label className="mb-1.5 block text-xs font-bold text-slate-700">
+                Model Pengenalan
+              </label>
+              {mode === 'letter' ? (
+                <select
+                  value={modelType}
+                  onChange={(e) => setModelType(e.target.value)}
+                  className="w-full rounded-full border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 focus:border-teal-600 focus:bg-white focus:outline-none"
+                >
+                  <option value="random_forest">Random Forest</option>
+                  <option value="ffnn">FFNN</option>
+                </select>
+              ) : (
+                <div className="rounded-full border border-teal-200 bg-teal-50 px-3.5 py-2 text-xs font-semibold text-teal-800">
+                  LSTM (30 Bingkai)
+                </div>
+              )}
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-xs font-bold text-slate-700">
+                Sumber Kamera
+              </label>
+              <select
+                value={selectedDeviceId}
+                onChange={(e) => {
+                  setSelectedDeviceId(e.target.value);
+                  startCamera(e.target.value);
+                }}
+                className="w-full truncate rounded-full border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-medium text-slate-700 focus:border-teal-600 focus:bg-white focus:outline-none"
+              >
+                {devices.length === 0 && <option value="">Kamera Web Default</option>}
+                {devices.map((d, i) => (
+                  <option key={d.deviceId || i} value={d.deviceId}>
+                    {d.label || `Kamera Web ${i + 1}`}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <div className="mb-1.5 flex items-center justify-between text-xs">
+                <span className="font-bold text-slate-700">Ambang Kepercayaan</span>
+                <span className="font-bold text-teal-700">
+                  {Math.round(confidenceThreshold * 100)}%
+                </span>
+              </div>
+              <input
+                type="range"
+                min="0.60"
+                max="0.95"
+                step="0.05"
+                value={confidenceThreshold}
+                onChange={(e) => setConfidenceThreshold(parseFloat(e.target.value))}
+                className="mt-1.5 h-1.5 w-full cursor-pointer accent-teal-700"
+              />
+            </div>
+
+            <div>
+              <div className="mb-1.5 flex items-center justify-between text-xs">
+                <span className="font-bold text-slate-700">Jeda Antar Isyarat</span>
+                <span className="font-bold text-teal-700">{(cooldownMs / 1000).toFixed(1)} dtk</span>
+              </div>
+              <input
+                type="range"
+                min="1000"
+                max="4000"
+                step="500"
+                value={cooldownMs}
+                onChange={(e) => setCooldownMs(parseInt(e.target.value, 10))}
+                className="mt-1.5 h-1.5 w-full cursor-pointer accent-teal-700"
+              />
+            </div>
           </div>
 
-          {/* Kotak Pratinjau Video + Overlay 21 Landmark (Latar Solid & Bersih) */}
-          <div className="relative overflow-hidden rounded-3xl border border-slate-200 bg-slate-950 shadow-md aspect-[4/3]">
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3.5 text-xs">
+            <label className="flex cursor-pointer items-center gap-2 font-semibold text-slate-700">
+              <input
+                type="checkbox"
+                checked={showLandmarks}
+                onChange={(e) => setShowLandmarks(e.target.checked)}
+                className="h-4 w-4 rounded border-slate-300 text-teal-700 focus:ring-teal-600"
+              />
+              Tampilkan 21 Titik Landmark Tangan
+            </label>
+
+            {cameraActive && (
+              <span className="font-mono text-xs text-slate-500">
+                {connectionMode === 'websocket' ? 'WS' : 'HTTP'} • {fps} FPS • {latencyMs} ms
+              </span>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ================= WORKSPACE UTAMA (KAMERA KIRI + TEKS KANAN) ================= */}
+      <div className="grid items-start gap-6 lg:grid-cols-12">
+        {/* KOLOM KIRI: KAMERA BERSIH & KONTROL RINGKAS */}
+        <div className="animate-fade-up stagger-1 min-w-0 space-y-4 lg:col-span-7">
+          <div className="relative overflow-hidden rounded-[2rem] border border-slate-200 bg-slate-950 shadow-md aspect-[4/3]">
             <video
               ref={videoRef}
               playsInline
@@ -843,70 +968,50 @@ export default function TranslatorPage({ onViewAllHistory }) {
             />
 
             {/* Badge Status Kiri Atas */}
-            <div className="absolute left-3 top-3 flex items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-900/80 px-3 py-1 text-xs font-medium text-white backdrop-blur">
+            <div className="absolute left-2.5 top-2.5 sm:left-4 sm:top-4">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-900/80 px-3 py-1 text-[11px] font-semibold text-white backdrop-blur sm:gap-2 sm:px-3.5 sm:py-1.5 sm:text-xs">
                 <span
                   className={`h-2 w-2 rounded-full ${
                     handDetected ? 'bg-emerald-400' : 'bg-amber-400'
                   }`}
                 />
                 {handDetected
-                  ? `Deteksi SIBI Aktif (${mode === 'letter' ? 'Abjad' : 'Kata Dasar'})`
-                  : 'Menunggu Tangan di Depan Kamera...'}
+                  ? `Deteksi Aktif (${mode === 'letter' ? 'Abjad' : 'Kata Dasar'})`
+                  : 'Menunggu tangan di depan kamera...'}
               </span>
             </div>
 
-            {/* Badge FPS, Latensi, & Koneksi WebSocket Kanan Atas (Uji T-09) */}
-            {cameraActive && (
-              <div className="absolute right-3 top-3 flex items-center gap-1.5">
-                <span
-                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold backdrop-blur ${
-                    connectionMode === 'websocket'
-                      ? 'bg-emerald-950/80 text-emerald-300 border border-emerald-500/30'
-                      : 'bg-amber-950/80 text-amber-300 border border-amber-500/30'
-                  }`}
-                >
-                  <Zap className="h-3 w-3" />
-                  {connectionMode === 'websocket' ? 'WS' : 'HTTP'}
-                </span>
-                <span className="rounded-full bg-slate-900/80 px-3 py-1 text-[11px] font-mono text-emerald-300 backdrop-blur">
-                  {fps} FPS • {latencyMs} ms
-                </span>
-              </div>
-            )}
-
-            {/* Badge Bawah Video + Mini Hold-Progress Bar */}
-            <div className="absolute bottom-3 left-3 right-3 flex items-end justify-between gap-3">
-              <div className="min-w-[180px] rounded-xl bg-slate-900/85 px-3 py-2 text-xs text-slate-200 backdrop-blur">
+            {/* HUD Kandidat + Progress Hold di Bawah Kamera */}
+            <div className="absolute bottom-2.5 left-2.5 right-2.5 sm:bottom-4 sm:left-4 sm:right-4">
+              <div className="rounded-2xl bg-slate-900/85 px-3.5 py-2 text-xs text-slate-200 backdrop-blur sm:px-4 sm:py-2.5">
                 <div className="flex items-center justify-between gap-3">
                   <span>
-                    Isyarat:{' '}
+                    Terdeteksi:{' '}
                     <span className="font-bold text-emerald-300">
                       {holdState.candidate || detectedLabel}
                     </span>
                   </span>
                   {holdState.status === 'holding' && (
-                    <span className="font-mono text-[11px] text-teal-300">
+                    <span className="font-mono text-xs text-teal-300">
                       {holdState.count}/{holdState.target}
                     </span>
                   )}
                   {holdState.status === 'buffering' && (
-                    <span className="font-mono text-[11px] text-amber-300">
+                    <span className="font-mono text-xs text-amber-300">
                       {holdState.bufferCount}/{holdState.bufferTarget}
                     </span>
                   )}
                   {holdState.status === 'committed' && (
-                    <span className="font-bold text-[11px] text-emerald-400">✓ Masuk!</span>
+                    <span className="font-bold text-xs text-emerald-400">✓ Masuk ke teks</span>
                   )}
                   {holdState.status === 'cooldown' && (
-                    <span className="font-mono text-[11px] text-slate-400">
-                      Jeda {(holdState.cooldownRemainingMs / 1000).toFixed(1)}s
+                    <span className="font-mono text-xs text-slate-300">
+                      Jeda {(holdState.cooldownRemainingMs / 1000).toFixed(1)}d
                     </span>
                   )}
                 </div>
 
-                {/* Mini Bar Progres Tahan di HUD Kamera */}
-                <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-700/80">
+                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-700/80">
                   <div
                     className={`h-full rounded-full transition-all duration-150 ${
                       holdState.status === 'committed'
@@ -942,311 +1047,99 @@ export default function TranslatorPage({ onViewAllHistory }) {
             )}
           </div>
 
-          {/* Peringatan Koneksi Backend / Mode Heuristik */}
+          {/* Bar Aksi Kamera Ringkas */}
+          <div className="flex flex-col gap-3 rounded-[2rem] border border-slate-200 bg-white px-4 py-3.5 shadow-sm sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-5">
+            <div className="flex items-center gap-2">
+              {!cameraActive ? (
+                <button
+                  type="button"
+                  onClick={() => startCamera()}
+                  className="inline-flex items-center gap-2 rounded-full bg-teal-700 px-5 py-2.5 text-xs font-bold text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-teal-800"
+                >
+                  <Camera className="h-3.5 w-3.5" />
+                  Mulai Kamera
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={stopCamera}
+                  className="inline-flex items-center gap-2 rounded-full border border-slate-300 bg-white px-5 py-2.5 text-xs font-bold text-slate-700 transition hover:bg-slate-50"
+                >
+                  <Square className="h-3.5 w-3.5" />
+                  Hentikan Kamera
+                </button>
+              )}
+
+              {isSpeechSupported() && (
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100">
+                  <input
+                    type="checkbox"
+                    checked={autoSpeak}
+                    onChange={(e) => setAutoSpeak(e.target.checked)}
+                    className="h-3.5 w-3.5 rounded border-slate-300 text-teal-700 focus:ring-teal-600"
+                  />
+                  Auto Suara
+                </label>
+              )}
+            </div>
+
+            <div className="flex items-center gap-1.5 text-xs text-slate-500">
+              <Lock className="h-3.5 w-3.5 text-teal-700" />
+              <span>Jarak ~30 cm • Video tidak disimpan</span>
+            </div>
+          </div>
+
           {backendError && (
-            <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700">
+            <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700">
               {backendError}
             </div>
           )}
           {!backendError && isTrainedModel === false && (
-            <div className="rounded-xl border border-sky-200 bg-sky-50 px-4 py-2.5 text-xs text-sky-800">
-              <span className="font-semibold">Info:</span> Model ML terlatih belum tersedia di{' '}
-              <code>backend/models/</code>, sistem sementara menggunakan mode heuristik geometris.
+            <div className="rounded-2xl border border-sky-200 bg-sky-50 px-4 py-2.5 text-xs text-sky-800">
+              <span className="font-semibold">Mode Demo:</span> Sistem sementara mengenali gestur
+              dasar secara otomatis.
             </div>
           )}
-
-          {/* Banner Panduan Posisi Gestur */}
-          <div className="flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50/80 px-4 py-3 text-xs text-amber-900">
-            <Info className="h-4 w-4 shrink-0 text-amber-600" />
-            <div>
-              <span className="font-bold">Panduan Posisi Gestur: </span>
-              Posisikan tangan sekitar 30 cm dari kamera dengan pencahayaan cukup dan latar belakang
-              polos.
-            </div>
-          </div>
-
-          {/* Tombol Mulai/Hentikan Kamera & Saklar Tampilkan Landmark */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm">
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => startCamera()}
-                disabled={cameraActive}
-                className="inline-flex items-center gap-1.5 rounded-full bg-teal-700 px-5 py-2.5 text-xs font-bold text-white transition hover:bg-teal-800 disabled:opacity-50"
-              >
-                <Camera className="h-3.5 w-3.5" />
-                Mulai Kamera
-              </button>
-              <button
-                type="button"
-                onClick={stopCamera}
-                disabled={!cameraActive}
-                className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-white px-5 py-2.5 text-xs font-bold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
-              >
-                <Square className="h-3.5 w-3.5" />
-                Hentikan Kamera
-              </button>
-            </div>
-
-            <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-700">
-              <input
-                type="checkbox"
-                checked={showLandmarks}
-                onChange={(e) => setShowLandmarks(e.target.checked)}
-                className="h-4 w-4 rounded border-slate-300 text-teal-700 focus:ring-teal-600"
-              />
-              Tampilkan Landmark (21 Titik)
-            </label>
-          </div>
-
-          {/* Pengaturan Filter Anti-Spam & Ambang Kepercayaan */}
-          <div className="grid gap-3 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2">
-            <div>
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold text-slate-700">Ambang Kepercayaan</span>
-                <span className="font-bold text-teal-700">
-                  {Math.round(confidenceThreshold * 100)}%
-                </span>
-              </div>
-              <input
-                type="range"
-                min="0.60"
-                max="0.95"
-                step="0.05"
-                value={confidenceThreshold}
-                onChange={(e) => setConfidenceThreshold(parseFloat(e.target.value))}
-                className="mt-1.5 h-1.5 w-full cursor-pointer accent-teal-700"
-              />
-            </div>
-
-            <div>
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold text-slate-700">Jeda Anti-Spam</span>
-                <span className="font-bold text-teal-700">{(cooldownMs / 1000).toFixed(1)} dtk</span>
-              </div>
-              <input
-                type="range"
-                min="1000"
-                max="4000"
-                step="500"
-                value={cooldownMs}
-                onChange={(e) => setCooldownMs(parseInt(e.target.value, 10))}
-                className="mt-1.5 h-1.5 w-full cursor-pointer accent-teal-700"
-              />
-            </div>
-          </div>
-
-          <div className="flex items-center justify-center gap-1.5 text-xs text-slate-500">
-            <Lock className="h-3.5 w-3.5 text-teal-700" />
-            <span>Video diproses langsung dan tidak disimpan</span>
-          </div>
         </div>
 
-        {/* ================= KOLOM KANAN: HASIL, TEKS, & RIWAYAT (Gambar 3.6) ================= */}
-        <div className="space-y-4 lg:col-span-5">
-          {/* Kartu 1: Hasil Terdeteksi */}
-          <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-bold text-slate-800">Hasil Terdeteksi</h2>
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                REAL-TIME
-              </span>
-            </div>
-
-            <div className="mt-4 flex items-center gap-4 rounded-xl border border-slate-100 bg-slate-50 p-4">
-              {mode === 'letter' &&
-              detectedLabel !== '-' &&
-              SIBI_LETTER_GUIDE.some((g) => g.label === detectedLabel) ? (
-                <div className="relative flex h-16 w-16 shrink-0 items-center justify-center rounded-xl border border-teal-200 bg-white p-1 shadow-sm">
-                  <img
-                    src={`/images/letters/${detectedLabel}.png`}
-                    alt={`Huruf ${detectedLabel}`}
-                    className="h-full w-full object-contain"
-                  />
-                  <span className="absolute -bottom-1.5 -right-1.5 flex h-6 w-6 items-center justify-center rounded-md bg-teal-700 text-[11px] font-extrabold text-white shadow">
-                    {detectedLabel}
-                  </span>
-                </div>
-              ) : (
-                <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-teal-700 text-2xl font-extrabold text-white shadow-sm">
-                  {detectedLabel.slice(0, 2)}
-                </div>
-              )}
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-base font-bold text-slate-900">
-                  {detectedLabel === '-'
-                    ? 'Belum Ada Isyarat'
-                    : mode === 'letter'
-                    ? `Huruf ${detectedLabel} (SIBI)`
-                    : `Kata "${detectedLabel}" (SIBI)`}
-                </div>
-                <div className="mt-0.5 text-xs text-slate-600">
-                  {detectedLabel === '-'
-                    ? statusMessage ||
-                      (mode === 'letter'
-                        ? 'Peragakan salah satu huruf Abjad SIBI (A–Z) di depan kamera'
-                        : 'Peragakan gerakan Kata Dasar SIBI di depan kamera')
-                    : (mode === 'letter'
-                        ? SIBI_LETTER_GUIDE.find((g) => g.label === detectedLabel)?.desc
-                        : SIBI_WORD_GUIDE.find((g) => g.label === detectedLabel)?.desc) ||
-                      'Gestur SIBI terdeteksi'}
-                </div>
-                <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                  <span className="rounded bg-teal-100 px-2 py-0.5 text-[10px] font-semibold text-teal-800">
-                    {mode === 'letter' ? 'Abjad Tunggal' : 'Kata Dasar'}
-                  </span>
-                  {isTrainedModel !== null && (
-                    <span
-                      className={`rounded px-2 py-0.5 text-[10px] font-semibold ${
-                        isTrainedModel
-                          ? 'bg-indigo-100 text-indigo-800'
-                          : 'bg-amber-100 text-amber-800'
-                      }`}
-                    >
-                      {isTrainedModel ? 'Model ML Terlatih' : 'Mode Demo (Heuristik)'}
-                    </span>
-                  )}
-                  {detectedLabel !== '-' && (
-                    <span className="rounded bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">
-                      • Status Valid
-                    </span>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-4 space-y-3">
-              {/* Bar Tingkat Kepercayaan */}
-              <div>
-                <div className="mb-1 flex items-center justify-between text-xs">
-                  <span className="font-medium text-slate-600">Tingkat kepercayaan</span>
-                  <span className="font-bold text-teal-800">{confidence}%</span>
-                </div>
-                <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
-                  <div
-                    className="h-full rounded-full bg-teal-600 transition-all duration-200"
-                    style={{ width: `${Math.min(100, Math.max(0, confidence))}%` }}
-                  />
-                </div>
-              </div>
-
-              {/* Indikator Visual Hold-Progress (Kunci Gestur ke Teks) */}
-              <div className="rounded-xl border border-slate-100 bg-slate-50 p-3">
-                <div className="mb-1.5 flex items-center justify-between text-xs">
-                  <span className="font-semibold text-slate-700">
-                    {holdState.status === 'committed'
-                      ? `✓ "${holdState.candidate}" masuk ke teks!`
-                      : holdState.status === 'holding'
-                      ? `Tahan gestur "${holdState.candidate}"...`
-                      : holdState.status === 'buffering'
-                      ? 'Mengumpulkan urutan gerakan...'
-                      : holdState.status === 'cooldown'
-                      ? 'Jeda anti-spam sebelum isyarat berikutnya'
-                      : 'Progres Kunci Gestur (Hold)'}
-                  </span>
-                  <span
-                    className={`font-mono text-[11px] font-bold ${
-                      holdState.status === 'committed'
-                        ? 'text-emerald-600'
-                        : holdState.status === 'holding'
-                        ? 'text-teal-700'
-                        : holdState.status === 'buffering'
-                        ? 'text-amber-700'
-                        : 'text-slate-400'
-                    }`}
-                  >
-                    {holdState.status === 'committed'
-                      ? '100%'
-                      : holdState.status === 'holding'
-                      ? `${holdState.count}/${holdState.target}`
-                      : holdState.status === 'buffering'
-                      ? `${holdState.bufferCount}/${holdState.bufferTarget}`
-                      : holdState.status === 'cooldown'
-                      ? `${(holdState.cooldownRemainingMs / 1000).toFixed(1)} dtk`
-                      : 'Siap'}
-                  </span>
-                </div>
-                <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200">
-                  <div
-                    className={`h-full rounded-full transition-all duration-150 ${
-                      holdState.status === 'committed'
-                        ? 'bg-emerald-500'
-                        : holdState.status === 'holding'
-                        ? 'bg-teal-600'
-                        : holdState.status === 'buffering'
-                        ? 'bg-amber-500'
-                        : holdState.status === 'cooldown'
-                        ? 'bg-slate-400'
-                        : 'bg-slate-300'
-                    }`}
-                    style={{
-                      width: `${
-                        holdState.status === 'committed'
-                          ? 100
-                          : holdState.status === 'holding'
-                          ? Math.round((holdState.count / Math.max(holdState.target, 1)) * 100)
-                          : holdState.status === 'buffering'
-                          ? Math.round(
-                              (holdState.bufferCount / Math.max(holdState.bufferTarget, 1)) * 100
-                            )
-                          : holdState.status === 'cooldown'
-                          ? Math.min(
-                              100,
-                              Math.round((holdState.cooldownRemainingMs / Math.max(cooldownMs, 1)) * 100)
-                            )
-                          : 0
-                      }%`,
-                    }}
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Kartu 2: Teks Terjemahan (Solid & Fokus Tinggi) */}
-          <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-bold text-slate-900">Teks Terjemahan</h2>
+        {/* KOLOM KANAN: TEKS TERJEMAHAN (FOKUS UTAMA) + ISYARAT SAAT INI + RIWAYAT */}
+        <div className="animate-fade-up stagger-2 min-w-0 space-y-4 lg:col-span-5">
+          {/* Kartu 1: Teks Terjemahan */}
+          <div className="rounded-[2rem] border border-slate-200 bg-white p-6 shadow-sm">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-extrabold tracking-tight text-slate-900">
+                Teks Terjemahan
+              </h2>
               <div className="flex items-center gap-2">
-                {isSpeechSupported() && (
-                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100">
-                    <input
-                      type="checkbox"
-                      checked={autoSpeak}
-                      onChange={(e) => setAutoSpeak(e.target.checked)}
-                      className="h-3.5 w-3.5 rounded border-slate-300 text-teal-700 focus:ring-teal-600"
-                    />
-                    Auto Suara
-                  </label>
-                )}
                 <button
                   type="button"
                   onClick={() => setTranslatedText((prev) => `${prev} `)}
-                  className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                  className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
                 >
                   + Spasi
                 </button>
                 <span className="text-xs font-medium text-slate-500">
-                  {translatedText.length} karakter
+                  {translatedText.length} huruf
                 </span>
               </div>
             </div>
 
-            <div className="mt-3 flex min-h-[100px] items-center rounded-2xl border border-slate-200 bg-slate-50 px-5 py-4 text-2xl font-extrabold tracking-wide text-slate-900 sm:text-3xl">
-              {translatedText || (
+            <div className="mt-3 flex min-h-[124px] max-h-[210px] w-full min-w-0 items-center overflow-y-auto rounded-2xl border border-slate-200 bg-slate-50 px-5 py-4 text-3xl font-extrabold leading-snug tracking-wide text-slate-900 sm:text-4xl">
+              {translatedText ? (
+                <span className="w-full break-all">{translatedText}</span>
+              ) : (
                 <span className="text-sm font-normal tracking-normal text-slate-500">
                   Peragakan isyarat di depan kamera untuk menyusun teks...
                 </span>
               )}
             </div>
 
-            <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-5">
+            <div className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
               <button
                 type="button"
                 onClick={handleToggleSpeak}
                 disabled={!translatedText.trim() || !isSpeechSupported()}
-                className={`inline-flex items-center justify-center gap-1.5 rounded-full border px-3 py-2.5 text-xs font-bold transition disabled:opacity-45 ${
+                className={`inline-flex items-center justify-center gap-1.5 rounded-full border px-4 py-2 text-xs font-bold transition disabled:opacity-45 ${
                   isSpeaking
                     ? 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100'
                     : 'border-teal-200 bg-teal-50 text-teal-800 hover:bg-teal-100'
@@ -1259,7 +1152,7 @@ export default function TranslatorPage({ onViewAllHistory }) {
                 type="button"
                 onClick={handleBackspace}
                 disabled={!translatedText}
-                className="inline-flex items-center justify-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-45"
+                className="inline-flex items-center justify-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-50 disabled:opacity-45"
               >
                 <Delete className="h-3.5 w-3.5" />
                 Hapus
@@ -1268,7 +1161,7 @@ export default function TranslatorPage({ onViewAllHistory }) {
                 type="button"
                 onClick={handleReset}
                 disabled={!translatedText}
-                className="inline-flex items-center justify-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-45"
+                className="inline-flex items-center justify-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-50 disabled:opacity-45"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 Reset
@@ -1277,7 +1170,7 @@ export default function TranslatorPage({ onViewAllHistory }) {
                 type="button"
                 onClick={handleSaveToHistory}
                 disabled={!translatedText.trim()}
-                className="inline-flex items-center justify-center gap-1.5 rounded-full border border-teal-200 bg-teal-50 px-3 py-2.5 text-xs font-bold text-teal-800 hover:bg-teal-100 disabled:opacity-45"
+                className="inline-flex items-center justify-center gap-1.5 rounded-full border border-teal-200 bg-teal-50 px-3.5 py-2 text-xs font-bold text-teal-800 transition hover:bg-teal-100 disabled:opacity-45"
               >
                 <BookmarkPlus className="h-3.5 w-3.5" />
                 Simpan
@@ -1286,54 +1179,130 @@ export default function TranslatorPage({ onViewAllHistory }) {
                 type="button"
                 onClick={handleCopy}
                 disabled={!translatedText}
-                className="col-span-2 inline-flex items-center justify-center gap-1.5 rounded-full bg-teal-700 px-3 py-2.5 text-xs font-bold text-white hover:bg-teal-800 disabled:opacity-45 sm:col-span-1"
+                className="col-span-2 inline-flex items-center justify-center gap-1.5 rounded-full bg-teal-700 px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-teal-800 disabled:opacity-45 sm:col-span-1 sm:ml-auto"
               >
                 {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                {copied ? 'Tersalin' : 'Salin Teks'}
+                {copied ? 'Tersalin' : 'Salin'}
               </button>
             </div>
           </div>
 
-          {/* Kartu 3: Riwayat Terbaru */}
-          <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
+          {/* Kartu 2: Isyarat Saat Ini */}
+          <div className="rounded-[2rem] border border-slate-200 bg-white p-6 shadow-sm">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-bold text-slate-800">Riwayat Terbaru</h2>
+              <h2 className="text-sm font-extrabold tracking-tight text-slate-900">
+                Isyarat Terdeteksi
+              </h2>
+              {isTrainedModel !== null && (
+                <span
+                  className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                    isTrainedModel
+                      ? 'bg-emerald-50 text-emerald-700'
+                      : 'bg-amber-50 text-amber-700'
+                  }`}
+                >
+                  {isTrainedModel ? 'Model Aktif' : 'Mode Demo'}
+                </span>
+              )}
+            </div>
+
+            <div className="mt-3.5 flex items-center gap-4 rounded-2xl border border-slate-100 bg-slate-50 p-4">
+              {mode === 'letter' &&
+              detectedLabel !== '-' &&
+              SIBI_LETTER_GUIDE.some((g) => g.label === detectedLabel) ? (
+                <div className="relative flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border border-teal-200 bg-white p-1.5 shadow-sm">
+                  <img
+                    src={`/images/letters/${detectedLabel}.webp`}
+                    alt={`Huruf ${detectedLabel}`}
+                    className="h-full w-full object-contain"
+                  />
+                  <span className="absolute -bottom-1.5 -right-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-teal-700 text-xs font-extrabold text-white shadow">
+                    {detectedLabel}
+                  </span>
+                </div>
+              ) : (
+                <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-teal-700 text-2xl font-extrabold text-white shadow-sm">
+                  {detectedLabel.slice(0, 2)}
+                </div>
+              )}
+
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-base font-extrabold text-slate-900">
+                  {detectedLabel === '-'
+                    ? 'Belum Ada Isyarat'
+                    : mode === 'letter'
+                    ? `Huruf ${detectedLabel}`
+                    : detectedLabel}
+                </div>
+                <p className="mt-0.5 text-xs leading-relaxed text-slate-600">
+                  {detectedLabel === '-'
+                    ? statusMessage ||
+                      (mode === 'letter'
+                        ? 'Peragakan huruf Abjad SIBI (A–Z) di depan kamera'
+                        : 'Peragakan gerakan Kata Dasar SIBI di depan kamera')
+                    : (mode === 'letter'
+                        ? SIBI_LETTER_GUIDE.find((g) => g.label === detectedLabel)?.desc
+                        : SIBI_WORD_GUIDE.find((g) => g.label === detectedLabel)?.desc) ||
+                      'Gestur SIBI terdeteksi'}
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-3.5">
+              <div className="mb-1 flex items-center justify-between text-xs">
+                <span className="font-medium text-slate-600">Tingkat kepercayaan</span>
+                <span className="font-bold text-teal-800">{confidence}%</span>
+              </div>
+              <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                <div
+                  className="h-full rounded-full bg-teal-600 transition-all duration-200"
+                  style={{ width: `${Math.min(100, Math.max(0, confidence))}%` }}
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Kartu 3: Riwayat Terbaru */}
+          <div className="rounded-[2rem] border border-slate-200 bg-white p-6 shadow-sm">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-extrabold tracking-tight text-slate-900">
+                Riwayat Terbaru
+              </h2>
               <button
                 type="button"
                 onClick={onViewAllHistory}
-                className="text-xs font-semibold text-teal-700 hover:underline"
+                className="text-xs font-bold text-teal-700 hover:underline"
               >
                 Lihat Semua
               </button>
             </div>
 
             {recentHistory.length === 0 ? (
-              <p className="mt-4 text-center text-xs text-slate-400 py-4">
+              <p className="py-4 text-center text-xs text-slate-500">
                 Belum ada riwayat terjemahan yang disimpan.
               </p>
             ) : (
-              <div className="mt-3 space-y-2.5">
+              <div className="mt-3 space-y-2">
                 {recentHistory.map((item) => (
                   <div
                     key={item.id}
-                    className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50 px-3.5 py-2.5"
+                    className="flex items-center justify-between rounded-2xl border border-slate-100 bg-slate-50 px-4 py-2.5"
                   >
-                    <div>
+                    <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className="text-sm font-bold text-slate-900">{item.text}</span>
-                        <span className="rounded bg-teal-100 px-1.5 py-0.5 text-[10px] font-semibold text-teal-800">
+                        <span className="truncate text-sm font-bold text-slate-900">
+                          {item.text}
+                        </span>
+                        <span className="rounded-full bg-teal-100 px-2 py-0.5 text-xs font-semibold text-teal-800">
                           {item.mode}
                         </span>
-                        <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800">
-                          {item.confidence}%
-                        </span>
                       </div>
-                      <div className="mt-0.5 text-[11px] text-slate-400">
+                      <div className="mt-0.5 text-xs text-slate-500">
                         {new Date(item.createdAt).toLocaleTimeString('id-ID', {
                           hour: '2-digit',
                           minute: '2-digit',
                         })}{' '}
-                        • {item.charCount} karakter
+                        • {item.confidence}%
                       </div>
                     </div>
 
@@ -1342,7 +1311,7 @@ export default function TranslatorPage({ onViewAllHistory }) {
                       onClick={() => {
                         navigator.clipboard?.writeText(item.text).catch(() => {});
                       }}
-                      className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-200 hover:text-slate-700"
+                      className="rounded-full p-2 text-slate-500 transition hover:bg-slate-200 hover:text-slate-800"
                       title="Salin"
                     >
                       <Copy className="h-3.5 w-3.5" />
@@ -1355,93 +1324,78 @@ export default function TranslatorPage({ onViewAllHistory }) {
         </div>
       </div>
 
-      {/* ================= PANEL DAFTAR GESTUR & PANDUAN SIBI ================= */}
-      <div className="mt-6 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-          <div>
-            <h2 className="text-sm font-bold text-slate-900">
-              Daftar Gestur & Panduan SIBI ({mode === 'letter' ? 'Mode Abjad A–Z' : 'Mode Kata Dasar'})
-            </h2>
-            <p className="mt-0.5 text-xs text-slate-500">
-              Peragakan posisi jari di bawah ini di depan kamera. Kartu akan menyala hijau saat isyarat Anda terdeteksi.
-            </p>
-          </div>
-          <div className="inline-flex rounded-lg bg-slate-100 p-1">
+      {/* ================= PANEL PANDUAN GESTUR (OPSIONAL / TOGGLE) ================= */}
+      {showGuide && (
+        <div className="animate-pop-in rounded-[2rem] border border-slate-200 bg-white p-6 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+            <div>
+              <h2 className="text-base font-extrabold tracking-tight text-slate-900">
+                Panduan Gestur SIBI ({mode === 'letter' ? 'Abjad A–Z' : 'Kata Dasar'})
+              </h2>
+              <p className="mt-0.5 text-xs text-slate-600">
+                Kartu akan menyala hijau saat isyarat Anda terdeteksi di depan kamera.
+              </p>
+            </div>
             <button
               type="button"
-              onClick={() => switchMode('letter')}
-              className={`rounded-md px-3 py-1 text-xs font-semibold transition ${
-                mode === 'letter'
-                  ? 'bg-teal-700 text-white'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
+              onClick={() => setShowGuide(false)}
+              className="rounded-full border border-slate-200 px-3.5 py-1.5 text-xs font-bold text-slate-600 transition hover:bg-slate-50"
             >
-              Abjad (26 Huruf)
-            </button>
-            <button
-              type="button"
-              onClick={() => switchMode('word')}
-              className={`rounded-md px-3 py-1 text-xs font-semibold transition ${
-                mode === 'word'
-                  ? 'bg-teal-700 text-white'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Kata Dasar (8 Kata)
+              Tutup Panduan
             </button>
           </div>
-        </div>
 
-        <div
-          className={`mt-4 grid gap-2.5 ${
-            mode === 'letter'
-              ? 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6'
-              : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4'
-          }`}
-        >
-          {(mode === 'letter' ? SIBI_LETTER_GUIDE : SIBI_WORD_GUIDE).map((g) => {
-            const isDetected = detectedLabel === g.label;
-            return (
-              <div
-                key={g.label}
-                className={`flex flex-col rounded-xl border p-3 transition ${
-                  isDetected
-                    ? 'border-teal-600 bg-teal-50 ring-2 ring-teal-500/30'
-                    : 'border-slate-200 bg-slate-50/70 hover:bg-slate-100/80'
-                }`}
-              >
-                {g.img && (
-                  <div className="mb-2.5 flex h-24 w-full items-center justify-center rounded-lg border border-slate-200/80 bg-white p-1.5">
-                    <img
-                      src={g.img}
-                      alt={`Isyarat SIBI Huruf ${g.label}`}
-                      loading="lazy"
-                      className="h-full w-auto object-contain"
-                    />
-                  </div>
-                )}
-                <div className="flex items-start gap-2.5">
-                  <span
-                    className={`flex h-7 min-w-[28px] shrink-0 items-center justify-center rounded-lg px-1.5 text-xs font-extrabold ${
-                      isDetected
-                        ? 'bg-teal-700 text-white'
-                        : 'bg-white text-teal-800 border border-slate-200'
-                    }`}
-                  >
-                    {g.label}
-                  </span>
-                  <div className="min-w-0">
-                    <div className="text-xs font-bold text-slate-900">
-                      {mode === 'letter' ? `Huruf ${g.label}` : g.label}
+          <div
+            className={`mt-4 grid gap-3 ${
+              mode === 'letter'
+                ? 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6'
+                : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4'
+            }`}
+          >
+            {(mode === 'letter' ? SIBI_LETTER_GUIDE : SIBI_WORD_GUIDE).map((g) => {
+              const isDetected = detectedLabel === g.label;
+              return (
+                <div
+                  key={g.label}
+                  className={`flex flex-col rounded-2xl border p-3.5 transition-all duration-150 ${
+                    isDetected
+                      ? 'border-teal-600 bg-teal-50 ring-2 ring-teal-500/30'
+                      : 'border-slate-200 bg-slate-50/70 hover:-translate-y-0.5 hover:bg-white hover:shadow-sm'
+                  }`}
+                >
+                  {g.img && (
+                    <div className="mb-2.5 flex h-24 w-full items-center justify-center rounded-xl border border-slate-200/80 bg-white p-1.5">
+                      <img
+                        src={g.img}
+                        alt={`Isyarat SIBI Huruf ${g.label}`}
+                        loading="lazy"
+                        className="h-full w-auto object-contain"
+                      />
                     </div>
-                    <p className="mt-0.5 text-[11px] leading-snug text-slate-600">{g.desc}</p>
+                  )}
+                  <div className="flex items-start gap-2.5">
+                    <span
+                      className={`flex h-7 min-w-[28px] shrink-0 items-center justify-center rounded-full px-2 text-xs font-extrabold ${
+                        isDetected
+                          ? 'bg-teal-700 text-white'
+                          : 'bg-white text-teal-800 border border-slate-200'
+                      }`}
+                    >
+                      {g.label}
+                    </span>
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-slate-900">
+                        {mode === 'letter' ? `Huruf ${g.label}` : g.label}
+                      </div>
+                      <p className="mt-0.5 text-xs leading-snug text-slate-600">{g.desc}</p>
+                    </div>
                   </div>
                 </div>
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

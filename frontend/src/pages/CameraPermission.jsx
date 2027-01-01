@@ -25,16 +25,16 @@ export default function CameraPermission({ onGranted }) {
   };
 
   return (
-    <div className="mx-auto flex max-w-2xl flex-col items-center justify-center px-4 py-12 sm:px-6">
-      <div className="w-full rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-sm sm:p-10">
+    <div className="mx-auto flex max-w-2xl flex-col items-center justify-center px-4 py-8 sm:px-6 sm:py-12">
+      <div className="animate-fade-up w-full rounded-[2rem] border border-slate-200 bg-white p-6 text-center shadow-sm sm:p-10">
         <div className="mx-auto mb-3 flex justify-center">
-          <IsyaratKuMascot className="h-28 w-28" variant="wave" />
+          <IsyaratKuMascot className="h-28 w-28" variant="kamera" />
         </div>
 
-        <h1 className="text-2xl font-extrabold text-slate-900 sm:text-3xl">
+        <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
           Izinkan Akses Kamera
         </h1>
-        <p className="mx-auto mt-2 max-w-md text-sm text-slate-600">
+        <p className="mx-auto mt-2.5 max-w-md text-sm leading-relaxed text-slate-600">
           Kamera digunakan hanya untuk mendeteksi gestur tangan Anda secara langsung. Video tidak
           disimpan.
         </p>
@@ -50,14 +50,14 @@ export default function CameraPermission({ onGranted }) {
           type="button"
           disabled={requesting}
           onClick={handleRequestPermission}
-          className="mt-6 inline-flex items-center gap-2 rounded-full bg-teal-700 px-7 py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-teal-800 disabled:opacity-60"
+          className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-full bg-teal-700 px-8 py-4 text-sm font-bold text-white shadow-md transition-all duration-200 hover:-translate-y-0.5 hover:bg-teal-800 hover:shadow-lg active:scale-[0.98] disabled:opacity-60 sm:w-auto"
         >
           <Camera className="h-4 w-4" />
           {requesting ? 'Meminta Izin Kamera...' : 'Izinkan Kamera & Mulai'}
         </button>
 
         <div className="mt-8 grid gap-4 border-t border-slate-100 pt-6 sm:grid-cols-3">
-          <div className="flex flex-col items-center rounded-2xl bg-slate-50 p-4 text-center">
+          <div className="animate-fade-up stagger-1 flex flex-col items-center rounded-2xl border border-slate-100 bg-slate-50 p-4 text-center transition-all duration-200 hover:-translate-y-0.5 hover:bg-white hover:shadow-sm">
             <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-full bg-amber-50 text-amber-600">
               <Sun className="h-4 w-4" />
             </div>
@@ -65,7 +65,7 @@ export default function CameraPermission({ onGranted }) {
             <div className="mt-0.5 text-xs text-slate-600">Hindari cahaya dari belakang</div>
           </div>
 
-          <div className="flex flex-col items-center rounded-2xl bg-slate-50 p-4 text-center">
+          <div className="animate-fade-up stagger-2 flex flex-col items-center rounded-2xl border border-slate-100 bg-slate-50 p-4 text-center transition-all duration-200 hover:-translate-y-0.5 hover:bg-white hover:shadow-sm">
             <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-full bg-teal-50 text-teal-700">
               <Maximize2 className="h-4 w-4" />
             </div>
@@ -73,7 +73,7 @@ export default function CameraPermission({ onGranted }) {
             <div className="mt-0.5 text-xs text-slate-600">Pastikan seluruh jari terlihat</div>
           </div>
 
-          <div className="flex flex-col items-center rounded-2xl bg-slate-50 p-4 text-center">
+          <div className="animate-fade-up stagger-3 flex flex-col items-center rounded-2xl border border-slate-100 bg-slate-50 p-4 text-center transition-all duration-200 hover:-translate-y-0.5 hover:bg-white hover:shadow-sm">
             <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-full bg-emerald-50 text-emerald-700">
               <Grid className="h-4 w-4" />
             </div>

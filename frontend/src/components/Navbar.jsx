@@ -95,7 +95,7 @@ export default function Navbar({ activePage, onNavigate, backendReady }) {
       </div>
 
       {mobileOpen && (
-        <div className="mx-auto mt-2 max-w-5xl rounded-3xl border border-slate-200 bg-white p-4 shadow-lg md:hidden">
+        <div className="animate-pop-in mx-auto mt-2 max-w-5xl rounded-3xl border border-slate-200 bg-white p-4 shadow-lg md:hidden">
           <nav className="flex flex-col gap-1">
             {navItems.map((item) => {
               const isActive =

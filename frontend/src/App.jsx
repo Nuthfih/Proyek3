@@ -15,6 +15,29 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
+    if (navigator.permissions?.query) {
+      navigator.permissions
+        .query({ name: 'camera' })
+        .then((status) => {
+          if (!active) return;
+          if (status.state === 'granted') {
+            setCameraPermitted(true);
+          }
+          status.onchange = () => {
+            if (active) setCameraPermitted(status.state === 'granted');
+          };
+        })
+        .catch(() => {
+          // Abaikan jika peramban tidak mendukung query izin kamera
+        });
+    }
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
     const pollHealth = () => {
       checkServerHealth()
         .then(() => {
@@ -42,7 +65,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-100/75 text-slate-800">
+    <div className="min-h-screen flex flex-col overflow-x-hidden bg-slate-100/75 text-slate-800">
       <Navbar
         activePage={activePage}
         onNavigate={handleNavigate}
@@ -50,34 +73,36 @@ export default function App() {
       />
 
       <main className="flex-1">
-        {activePage === 'home' && (
-          <HomePage
-            onStartTranslate={() => handleNavigate('translator')}
-            onOpenLearn={() => handleNavigate('learn')}
-          />
-        )}
-        {activePage === 'permission' && (
-          <CameraPermission
-            onGranted={() => {
-              setCameraPermitted(true);
-              setActivePage('translator');
-            }}
-          />
-        )}
-        {activePage === 'translator' && (
-          <TranslatorPage onViewAllHistory={() => handleNavigate('history')} />
-        )}
-        {activePage === 'learn' && (
-          <LearnPage onStartTranslate={() => handleNavigate('translator')} />
-        )}
-        {activePage === 'history' && (
-          <HistoryPage onStartTranslate={() => handleNavigate('translator')} />
-        )}
-        {activePage === 'about' && <AboutPage />}
+        <div key={activePage} className="animate-page-enter">
+          {activePage === 'home' && (
+            <HomePage
+              onStartTranslate={() => handleNavigate('translator')}
+              onOpenLearn={() => handleNavigate('learn')}
+            />
+          )}
+          {activePage === 'permission' && (
+            <CameraPermission
+              onGranted={() => {
+                setCameraPermitted(true);
+                setActivePage('translator');
+              }}
+            />
+          )}
+          {activePage === 'translator' && (
+            <TranslatorPage onViewAllHistory={() => handleNavigate('history')} />
+          )}
+          {activePage === 'learn' && (
+            <LearnPage onStartTranslate={() => handleNavigate('translator')} />
+          )}
+          {activePage === 'history' && (
+            <HistoryPage onStartTranslate={() => handleNavigate('translator')} />
+          )}
+          {activePage === 'about' && <AboutPage />}
+        </div>
       </main>
 
-      <footer className="border-t border-slate-200 bg-white py-5 text-center text-xs text-slate-400">
-        © 2026 IsyaratKu — Sistem Penerjemah Bahasa Isyarat SIBI (Proyek III D-IV Teknik Informatika ULBI)
+      <footer className="border-t border-slate-200 bg-white py-5 text-center text-xs text-slate-600">
+        © 2026 IsyaratKu — Penerjemah Bahasa Isyarat SIBI
       </footer>
     </div>
   );
