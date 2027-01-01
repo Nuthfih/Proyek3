@@ -12,10 +12,10 @@ import {
 import IsyaratKuMascot from '../components/IsyaratKuMascot';
 
 const LETTER_CARDS = [
-  { letter: 'S', img: '/images/letters/S.png' },
-  { letter: 'I', img: '/images/letters/I.png' },
-  { letter: 'B', img: '/images/letters/B.png' },
-  { letter: 'I', img: '/images/letters/I.png' },
+  { letter: 'S', img: '/images/letters/S.webp' },
+  { letter: 'I', img: '/images/letters/I.webp' },
+  { letter: 'B', img: '/images/letters/B.webp' },
+  { letter: 'I', img: '/images/letters/I.webp' },
 ];
 
 const WORD_PILLS = ['HALO', 'SAYA', 'MAKAN', 'MINUM', 'TOLONG', 'TERIMA KASIH'];

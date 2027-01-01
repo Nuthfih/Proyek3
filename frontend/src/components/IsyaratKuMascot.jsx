@@ -1,22 +1,22 @@
 import React, { useState } from 'react';
 
 const TARSI_POSES = {
-  menyapa: { src: '/images/tarsi-flat-wave.png', label: 'Menyapa!' },
-  berisyarat: { src: '/images/tarsi-flat-ily.png', label: 'Isyarat I Love You!' },
-  semangat: { src: '/images/tarsi-flat-cheer.png', label: 'Semangat!' },
+  menyapa: { src: '/images/tarsi-flat-wave.png?v=4', label: 'Menyapa!' },
+  berisyarat: { src: '/images/tarsi-flat-ily.png?v=4', label: 'Berisyarat!' },
+  semangat: { src: '/images/tarsi-flat-cheer.png?v=4', label: 'Semangat!' },
   // Alias kompatibilitas dengan halaman lain
-  wave: { src: '/images/tarsi-flat-wave.png', label: 'Menyapa!' },
-  ily: { src: '/images/tarsi-flat-ily.png', label: 'Isyarat I Love You!' },
-  mantap: { src: '/images/tarsi-flat-ily.png', label: 'Isyarat I Love You!' },
-  speak: { src: '/images/tarsi-flat-cheer.png', label: 'Semangat!' },
-  gembira: { src: '/images/tarsi-flat-wave.png', label: 'Menyapa!' },
+  wave: { src: '/images/tarsi-flat-wave.png?v=4', label: 'Menyapa!' },
+  ily: { src: '/images/tarsi-flat-ily.png?v=4', label: 'Berisyarat!' },
+  mantap: { src: '/images/tarsi-flat-ily.png?v=4', label: 'Berisyarat!' },
+  speak: { src: '/images/tarsi-flat-cheer.png?v=4', label: 'Semangat!' },
+  gembira: { src: '/images/tarsi-flat-wave.png?v=4', label: 'Menyapa!' },
 };
 
 const POSE_CYCLE = ['menyapa', 'berisyarat', 'semangat'];
 
 /**
- * Maskot resmi IsyaratKu ("Si Tarsi") bergaya 2D Flat Vector resolusi tinggi,
- * dengan animasi melayang halus dan interaksi klik untuk berganti pose.
+ * Maskot resmi IsyaratKu ("Si Tarsi") bergaya Lineless 2D Flat Vector
+ * beresolusi tinggi dengan latar transparan, animasi melayang halus, dan klik ganti pose.
  */
 export default function IsyaratKuMascot({
   className = 'h-32 w-32',
